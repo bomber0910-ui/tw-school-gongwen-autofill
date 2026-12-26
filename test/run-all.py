@@ -44,6 +44,9 @@ BASIC = [
     [PY, 'test/chat-notify.py'],
     [PY, 'tools/county_pack.py', 'check'],
 ]
+# 公開示範包的打包工具只放在私人倉，公開倉沒有就不跑
+if (ROOT / 'tools' / 'build-public.py').exists():
+    BASIC.append([PY, 'tools/build-public.py', '--check'])
 BROWSER = [
     [PY, 'test/load-in-chromium.py', 'extension'],
     [PY, 'test/multi-school-options.py'],
