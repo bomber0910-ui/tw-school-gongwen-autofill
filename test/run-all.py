@@ -51,6 +51,7 @@ BROWSER = [
     [PY, 'test/setup-fix-options.py'],
     [PY, 'test/review-templates-options.py'],
     [PY, 'test/edms-fab-guide.py'],
+    [PY, 'test/edms-overwrite-chromium.py'],
     [PY, 'test/diag-copy-chromium.py'],
     [PY, 'test/ux-v48-chromium.py'],
 ]
