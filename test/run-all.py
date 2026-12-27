@@ -40,6 +40,7 @@ BASIC = [
     ['node', 'test/setup-fix.js', 'extension'],
     ['node', 'test/review-templates.js', 'extension'],
     ['node', 'test/diag-copy.js', 'extension'],
+    ['node', 'test/seo-geo.js'],
     [PY, 'test/county-pack.py'],
     [PY, 'test/chat-notify.py'],
     [PY, 'tools/county_pack.py', 'check'],

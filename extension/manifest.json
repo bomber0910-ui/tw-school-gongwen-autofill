@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
-  "name": "公文自動填入小幫手（桃園市公文系統）",
+  "name": "公文自動填入小幫手｜桃園學校公文一鍵簽辦、批次歸檔、無障礙送校網",
   "short_name": "公文自動填入",
-  "version": "1.9.86",
-  "description": "桃園市公文系統一鍵簽辦、受會／會核快速會辦、批次歸檔核對、純本機轉寄 Email＋加入 Google 日曆、限辦提醒、各校 XOOPS／NSS 送校網公告與 Word 自動轉 PDF；零新增權限、不接外部 AI。",
+  "version": "1.9.87",
+  "description": "桃園市學校行政公文減量工具：一鍵簽辦與會辦、決行批次歸檔、PDF 轉 WCAG 無障礙公告直填 XOOPS／NSS 校網、純本機轉寄 Email 與加 Google 日曆；100% 本機運行、不接外部 AI、絕不碰自然人憑證 PIN 碼",
   "permissions": [
     "storage",
     "downloads",
