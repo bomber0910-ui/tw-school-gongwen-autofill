@@ -25,6 +25,7 @@
 | 🎬 **第一集：5 步驟完整使用教學（YouTube）** | https://youtu.be/HjLUcOu5ylQ |
 | 🎬 **第二集：六個更省時的新功能（YouTube）** | https://youtu.be/OOhAHfDaQBc |
 | 🗺️ **外縣市公文系統改造實戰手冊** | [docs/ADAPTATION-GUIDE.md](docs/ADAPTATION-GUIDE.md) |
+| 🏪 **Chrome 商店上架實戰避雷指南**（各縣市版送審必看） | [docs/CHROME-WEBSTORE-GUIDE.md](docs/CHROME-WEBSTORE-GUIDE.md) |
 | 📖 **阿凱老師教育工具集介紹頁與長文（#156）** | [工具介紹頁](https://cagoooo.github.io/Akai/tool/156/) ｜ [完整教學長文](https://cagoooo.github.io/Akai/blog/gongwen-autofill-156-tw-school-open-source/) |
 | 💬 **問題回報與縣市交流** | [GitHub Issues](https://github.com/cagoooo/tw-school-gongwen-autofill/issues) ｜ [GitHub Discussions](https://github.com/cagoooo/tw-school-gongwen-autofill/discussions) ｜ [阿凱老師許願池](https://cagoooo.github.io/Akai/wish/) |
 

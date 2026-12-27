@@ -9,6 +9,7 @@
 - [免安裝線上互動練習場](https://cagoooo.github.io/tw-school-gongwen-autofill/simulator/)
 - [GitHub MIT 開源原始碼](https://github.com/cagoooo/tw-school-gongwen-autofill)
 - [外縣市公文系統改造實戰手冊](https://github.com/cagoooo/tw-school-gongwen-autofill/blob/main/docs/ADAPTATION-GUIDE.md)
+- [Chrome 線上應用程式商店上架實戰避雷指南](https://github.com/cagoooo/tw-school-gongwen-autofill/blob/main/docs/CHROME-WEBSTORE-GUIDE.md)
 - [阿凱專區工具介紹（#156）](https://cagoooo.github.io/Akai/tool/156/)
 - [完整設計與外縣市改造教學長文](https://cagoooo.github.io/Akai/blog/gongwen-autofill-156-tw-school-open-source/)
 - [第一集：5 步驟完整教學影片（YouTube）](https://youtu.be/HjLUcOu5ylQ)
