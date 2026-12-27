@@ -153,7 +153,7 @@ git clone https://github.com/cagoooo/tw-school-gongwen-autofill.git
 
 ## 🛠️ 本地開發與自動化測試
 
-前置需求：Node.js 24（或 20.19+、22.13+）、Python 3.10+（選用 Playwright 跑真實 Chromium 驗證）。
+前置需求：Node.js 24（或 22.13+）、Python 3.10+（選用 Playwright 跑真實 Chromium 驗證）。
 
 ```bash
 # 安裝開發與測試相依套件

@@ -24,6 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 PY = sys.executable
 BASIC = [
     ['node', 'test/edition-defaults.js'],
+    ['node', 'test/pdfjs-vendor.js'],
     ['node', 'test/unit.js'],
     ['node', 'test/nss-unit.js'],
     ['node', 'test/school-news-fab.js', 'extension'],
