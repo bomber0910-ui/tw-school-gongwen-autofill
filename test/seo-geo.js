@@ -15,6 +15,19 @@ assert.ok(manifest.description.length <= 132, `manifest.description 超過 132 �
 assert.match(manifest.name, /公文自動填入小幫手/);
 assert.match(manifest.description, /無障礙/);
 assert.match(manifest.description, /自然人憑證 PIN 碼/);
+// 防範 Chrome 商店 Yellow Argon（關鍵字堆疊退件）：名稱不可堆疊分隔符號與多項功能列舉
+assert.ok(!/[｜|]/.test(manifest.name), 'manifest.name 不應使用分隔線堆疊功能關鍵字（易觸發 Yellow Argon）');
+assert.ok((manifest.name.match(/[、／/]/g) || []).length === 0, 'manifest.name 不應包含頓號或斜線清單');
+
+const storeListingPath = path.join(ROOT, 'docs', 'store', '商店上架資料.md');
+if (fs.existsSync(storeListingPath)) {
+  const listingDoc = fs.readFileSync(storeListingPath, 'utf8');
+  const m = listingDoc.match(/```text\r?\n([\s\S]*?)\r?\n```/);
+  assert.ok(m, '商店上架資料.md 缺少 ```text 說明區塊');
+  const storeDesc = m[1];
+  assert.ok(!/(?:[^、\s]{1,6}[／/]){3,}/.test(storeDesc), '商店說明不可含 4 項以上連續斜線關鍵字列舉（Yellow Argon）');
+  assert.ok(!/(?:[^、\s]{1,6}、){4,}/.test(storeDesc), '商店說明不可含 5 項以上連續頓號關鍵字列舉（Yellow Argon）');
+}
 
 const indexHtml = read('docs/site/index.html');
 assert.match(indexHtml, /<link rel="canonical" href="https:\/\/cagoooo\.github\.io\/tw-school-gongwen-autofill\/">/);
