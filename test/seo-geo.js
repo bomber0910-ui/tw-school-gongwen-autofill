@@ -65,8 +65,13 @@ const privacy = read('docs/store/privacy-policy.html');
 assert.match(privacy, /https:\/\/cagoooo\.github\.io\/tw-school-gongwen-autofill\/privacy-policy\.html/);
 assert.match(privacy, /桃園市龍潭區石門國民小學/);
 
-for (const rel of ['docs/site/index.html', 'docs/site/llms.txt', 'docs/site/sitemap.xml', 'docs/store/privacy-policy.html', 'README.md']) {
+for (const rel of ['docs/site/index.html', 'docs/site/llms.txt', 'docs/site/sitemap.xml', 'docs/store/privacy-policy.html', 'docs/simulator/index.html', 'README.md']) {
   assert.ok(!read(rel).includes('\u65b0\u660e'), `${rel} 不得誤植學校名稱`);
 }
+
+// 練習場基本 UX 防呆：[hidden] 不可被 .home/.play/.dock 的 display:grid/flex 蓋掉，且點擊關卡須自動捲動到互動區
+const simHtml = read('docs/simulator/index.html');
+assert.match(simHtml, /\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/, '練習場缺少 [hidden] display:none !important，會導致 #home 與 #play 同時顯示');
+assert.match(simHtml, /function scrollToEl\(/, '練習場缺少按鈕點擊自動平滑捲動至互動區的 scrollToEl 函式');
 
 console.log(`✓ SEO／GEO 檢查通過（manifest v${manifest.version}、官網 ${faq.mainEntity.length} 題 FAQ、llms.txt、sitemap.xml）`);
