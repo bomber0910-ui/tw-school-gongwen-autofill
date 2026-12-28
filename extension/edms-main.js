@@ -27,7 +27,7 @@
     }
   }
   // 設定填錯造成的錯誤：附上「要改哪一格」，讓擴充功能帶老師過去
-  const needFix = (message, field, unit) => Object.assign(new Error(message), { gwFix: { field, unit: unit || '', msg: message } });
+  const needFix = (message, field, unit, extra) => Object.assign(new Error(message), { gwFix: { field, unit: unit || '', msg: message, ...(extra || {}) } });
   const byText = (root, sel, re) => [...root.querySelectorAll(sel)].find((e) => re.test((e.textContent || e.value || '').trim()));
   // 2026-12-23：垂直分割檢視（左右並排）在一般螢幕寬度或展開文稿總管時，公文系統會把 #DocPromptArea 設成 .docPrompt-hide（display:none），
   // 但開啟便簽後裡面的 .contentFormat 已移除 contentNone 並切為 textButtonMode，呼叫 .click() 仍可正常開出「檔號設定」與「決行層級」。
@@ -1027,7 +1027,9 @@
         throw needFix(
           '公文系統說「' + text + '」：分類號 ' + ((job && job.fileClass) || '') + hint +
           '在貴校今年可能尚未立案或案次號位數不同。為保護公文不重複存檔，已安全暫停！請到「⚙ 我的設定」調整案次號或改用貴校已立案檔號後再試',
-          'cls'
+          'cls',
+          '',
+          { fileClass: String((job && job.fileClass) || '').trim(), caseNo: String(curCaseNo || '').trim(), altCaseNo: alt }
         );
       }
       if (err.fatal || err.alertText) {

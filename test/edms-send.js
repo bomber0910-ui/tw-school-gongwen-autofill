@@ -238,8 +238,9 @@ async function runArchiveWaitForSigning() {
   }
   const r306 = await run306Guard();
   const ok306 = r306.saveClicks === 1 && r306.fileNoClicks === 0 && r306.closed === 0
-    && r306.fix && r306.fix.field === 'cls' && /可能是 1/.test(r306.err || '') && /已安全暫停/.test(r306.err || '');
-  results.push(`${ok306 ? '通過' : '失敗'}：遇 306 分類號未立案立即安全煞車、絕不連撞第 2 次存檔，並提示建議案次號${ok306 ? '' : '\n      ' + JSON.stringify(r306)}`);
+    && r306.fix && r306.fix.field === 'cls' && r306.fix.fileClass === '119' && r306.fix.caseNo === '01' && r306.fix.altCaseNo === '1'
+    && /可能是 1/.test(r306.err || '') && /已安全暫停/.test(r306.err || '');
+  results.push(`${ok306 ? '通過' : '失敗'}：遇 306 分類號未立案立即安全煞車、絕不連撞第 2 次存檔，並附結構化建議案次號${ok306 ? '' : '\n      ' + JSON.stringify(r306)}`);
 
   const pf = runPreflightGuard();
   const okPf = /404/.test(pf.err404) && /文稿總管/.test(pf.err404) && /Token 失效/.test(pf.errTok) && /重新打開/.test(pf.errTok);
