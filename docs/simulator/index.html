@@ -3,10 +3,32 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="build-version" content="__PAGE_BUILD_VERSION__">
+<meta name="theme-color" content="#1f3550">
 <title>公文自動填入練習場｜免安裝線上模擬演練</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="台灣學校行政人員免安裝線上互動練習場：在完全模擬的桃園市公文系統、校網與公文製作畫面中，一步步安全練習公文自動填入小幫手 Chrome 外掛的簽辦、歸檔與無障礙送校網流程。">
+<link rel="icon" href="/tw-school-gongwen-autofill/favicon.ico" sizes="any">
+<link rel="icon" type="image/svg+xml" href="/tw-school-gongwen-autofill/favicon.svg">
+<link rel="icon" type="image/png" sizes="32x32" href="/tw-school-gongwen-autofill/favicon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/tw-school-gongwen-autofill/apple-touch-icon.png">
+<link rel="manifest" href="/tw-school-gongwen-autofill/manifest.webmanifest">
 <link rel="canonical" href="https://cagoooo.github.io/tw-school-gongwen-autofill/simulator/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="公文自動填入小幫手">
+<meta property="og:locale" content="zh_TW">
+<meta property="og:url" content="https://cagoooo.github.io/tw-school-gongwen-autofill/simulator/">
+<meta property="og:title" content="公文自動填入練習場｜免安裝線上模擬演練">
+<meta property="og:description" content="完全模擬真實公文系統、校網與公文製作視窗，虛構文號不送真公文，讓老師先練手感再上線。">
+<meta property="og:image" content="https://cagoooo.github.io/tw-school-gongwen-autofill/og-preview.png?v=b282347b1b10">
+<meta property="og:image:secure_url" content="https://cagoooo.github.io/tw-school-gongwen-autofill/og-preview.png?v=b282347b1b10">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="公文自動填入練習場｜免安裝線上模擬演練">
+<meta name="twitter:description" content="免安裝線上互動練習場，一步步演練公文一鍵簽辦、歸檔與無障礙送校網。">
+<meta name="twitter:image" content="https://cagoooo.github.io/tw-school-gongwen-autofill/og-preview.png?v=b282347b1b10">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=LXGW+WenKai+TC:wght@400;700&family=Noto+Sans+TC:wght@400;500;700&display=swap">
@@ -62,13 +84,15 @@
   --jade: #5cc9a0; --jade-soft: #15332a; --amber: #f0c060; --amber-soft: #3a2e12; --focus: #7aa7ff;
   color-scheme: dark;
 }
+@media screen and (min-width: 1440px) { html { font-size: 17px; } }
+@media screen and (min-width: 1720px) { html { font-size: 18px; } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: var(--fs-md); line-height: 1.65; }
 body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--band); }
 button { font: inherit; color: inherit; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
-.wrap { max-width: 1480px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: min(1640px, 95vw); margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
 
 /* ---------- 頁首 ---------- */
 .top { background: var(--band); color: var(--band-ink); }
@@ -1762,3 +1786,4 @@ body.has-dock { padding-bottom: 92px; }
   route(false);
 })();
 </script>
+<script src="../sw-register.js" defer></script>
