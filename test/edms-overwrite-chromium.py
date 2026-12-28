@@ -39,6 +39,8 @@ PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title
 <div id="paper">%(paper)s</div>
 <script>
   window.log = { file: 0, save: 0, send: 0 };
+  window.levelClicks = 0;
+  document.getElementById('b-level').addEventListener('click', () => { window.levelClicks += 1; });
   const paper = document.getElementById('paper');
   const wrap = (el) => el && ({ $: el, setHtml(h) { el.innerHTML = h; }, setText(t) { el.textContent = t; }, getText: () => el.textContent });
   const editor = {
@@ -51,6 +53,10 @@ PAGE = """<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><title
     get_visible: () => true, get_enabled: () => true,
     click() { if (t === '儲存') log.save += 1; if (t === '傳送') log.send += 1; } }) };
   document.getElementById('b-sign').addEventListener('click', () => { document.getElementById('side').hidden = false; });
+  // 模擬承辦人的檔號比較晚才載入：開始填便簽之後才出現
+  window.addEventListener('message', (ev) => {
+    if (window.lateKeep && ev.data && ev.data.type === 'GW_SIGN_FILL') setTimeout(() => { document.querySelector('ol li').textContent = window.lateKeep; }, 700);
+  });
   window.closeFile = () => {
     document.getElementById('file-win').remove();
     document.querySelector('ol li').textContent = '10';
@@ -95,6 +101,7 @@ HAND_IN = """(job) => {
 STATE = """() => ({
   paper: document.getElementById('paper').innerText.replace(/\\s+/g, ' ').trim(),
   log: window.log,
+  level: window.levelClicks,
   sign: (window.__signs || [])[0] || null,
   toast: (window.__root.querySelector('.toast.show') || {}).innerText || '',
   guard: Number(window.__store.gwSignSuccessCount) > 0 || !!(window.__store.gwStats && window.__store.gwStats.sign > 0),
@@ -107,10 +114,11 @@ OTHERS = ('<div prngroup="不分段有項次" contenteditable="false">教務處�
           '<section><div prngroup="不分段有項次" contenteditable="true">學務處意見乙</div></section>')
 SIMPLE = {'label': '擬存參', 'text': '擬存參'}
 REVIEW = {'label': '敬悉', 'text': '敬悉。', 'review': True, 'fileClass': ''}
+REVIEW2 = {'label': '配合辦理', 'text': '配合辦理。', 'review': True, 'fileClass': '019'}
 MULTI = {'label': '出差研習', 'text': '擬：\n1.職將報名參加研習\n2.敬會人事主任'}
 
 
-async def case(browser, paper, jobs, accept=True, side='', late='', keep=''):
+async def case(browser, paper, jobs, accept=True, side='', late='', keep='', late_keep='', between=''):
     """依序交接 jobs；回傳每一件的（詢問內容, 結束狀態）"""
     page = await browser.new_page()
     asked = []
@@ -124,6 +132,8 @@ async def case(browser, paper, jobs, accept=True, side='', late='', keep=''):
     await page.evaluate(STUB)
     if late:
         await page.evaluate('(t) => { window.lateText = t; }', late)
+    if late_keep:
+        await page.evaluate('(t) => { window.lateKeep = t; }', late_keep)
     await page.add_script_tag(content=MAIN_JS)
     await page.add_script_tag(content=EDMS_JS)
     out = []
@@ -135,6 +145,8 @@ async def case(browser, paper, jobs, accept=True, side='', late='', keep=''):
         except Exception:
             pass  # 等不到就往下，讓檢查印出實際狀態
         out.append((asked[n:], await page.evaluate(STATE)))
+        if between:
+            await page.evaluate(between)
     await page.close()
     return out
 
@@ -157,6 +169,11 @@ async def main():
             'rvsend': case(browser, para('&nbsp;'), [{**REVIEW, 'autoSend': True}]),
             'rvkeep': case(browser, para('&nbsp;'), [REVIEW], keep='10'),
             'rvcls': case(browser, para('&nbsp;'), [{**REVIEW, 'fileClass': '019'}]),
+            'rvkeepcls': case(browser, para('&nbsp;'), [{**REVIEW, 'fileClass': '019'}], keep='10'),
+            'rvlate': case(browser, para('&nbsp;'), [{**REVIEW, 'fileClass': '019'}], late_keep='5'),
+            'rvswap': case(browser, para('&nbsp;'), [{**REVIEW, 'fileClass': '019'}, REVIEW2]),
+            'rvhand': case(browser, para('&nbsp;'), [{**REVIEW, 'fileClass': '019'}, REVIEW2], between="() => { document.querySelector('ol li').textContent = '永久'; }"),
+            'mainkeep': case(browser, para('&nbsp;'), [SIMPLE], keep='10'),
             'nocls': case(browser, para('&nbsp;'), [{**SIMPLE, 'fileClass': ''}]),
             'late': case(browser, para('&nbsp;'), [SIMPLE], accept=False, late=HAND),
         }
@@ -197,7 +214,18 @@ async def main():
     asked, s = done['rvsend'][0]
     check('會辦沒檔號卻勾了自動傳送 → 停在填好，不存檔也不傳送', s['paper'] == '敬悉。' and s['log'] == {'file': 0, 'save': 0, 'send': 0} and '沒有自動傳送' in s['toast'] and s['sign']['sent'] is False, s)
     asked, s = done['rvkeep'][0]
-    check('便簽本來就有檔號 → 不去動它，也不提醒要補', s['paper'] == '敬悉。' and s['log']['file'] == 0 and '檔號還沒填' not in s['toast'] and s['sign']['ok'] is True, s)
+    check('便簽本來就有檔號 → 不去動它，也不提醒要補', s['paper'] == '敬悉。' and s['log']['file'] == 0 and s['level'] == 0 and '檔號還沒填' not in s['toast'] and s['sign']['ok'] is True, s)
+    asked, s = done['rvkeepcls'][0]
+    check('有設定檔號、但便簽已有檔號 → 會辦只填意見，檔號和決行層級都不更動', s['paper'] == '敬悉。' and s['log']['file'] == 0 and s['level'] == 0 and '檔號和決行層級沒有更動' in s['toast'] and '未更動' not in s['toast'] and s['sign']['ok'] is True, s)
+    check('沿用承辦人的檔號 → 不算進「第一份簽辦成功」', not s['guard'], s)
+    asked, s = done['rvlate'][0]
+    check('承辦人的檔號比較晚才載入 → 會等一下，不會搶先蓋掉', s['paper'] == '敬悉。' and s['log']['file'] == 0 and s['level'] == 0, s)
+    (_, a), (_, b) = done['rvswap']
+    check('同一頁換選另一個意見 → 外掛自己填的檔號照樣更新', a['log']['file'] == 1 and b['log']['file'] == 2 and b['level'] == 2 and b['paper'] == '配合辦理。', [a, b])
+    (_, a), (_, b) = done['rvhand']
+    check('填好後老師自己改過檔號 → 再換意見就不更動', b['log']['file'] == 1 and b['level'] == 1 and b['paper'] == '配合辦理。', [a, b])
+    asked, s = done['mainkeep'][0]
+    check('主辦簽辦 → 便簽已有檔號也照設定填，跟以前一樣', s['log']['file'] == 1 and s['level'] == 1 and s['paper'] == '擬存參', s)
     asked, s = done['rvcls'][0]
     check('有設定檔號的會辦 → 跟以前一樣填檔號', s['log']['file'] == 1 and s['paper'] == '敬悉。' and s['guard'], s)
     asked, s = done['nocls'][0]

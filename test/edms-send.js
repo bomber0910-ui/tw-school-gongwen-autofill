@@ -26,7 +26,7 @@ async function run(when) {
   return { err, ...log };
 }
 
-async function run306Guard() {
+async function run306Guard(job = { fileClass: '119', caseNo: '01' }) {
   const dom = new JSDOM('<body><div class="RadMenu" id="menu"></div><div class="contentFormat">檔號</div></body>', { runScripts: 'outside-only' });
   const w = dom.window;
   w.Element.prototype.getClientRects = function () { return [{ width: 1, height: 1 }]; };
@@ -45,7 +45,7 @@ async function run306Guard() {
   w.eval(fs.readFileSync(target, 'utf8'));
   let err = null;
   let fix = null;
-  try { await w.__gwSendSign({ fileClass: '119', caseNo: '01' }); } catch (e) { err = e.message; fix = e.gwFix; }
+  try { await w.__gwSendSign(job); } catch (e) { err = e.message; fix = e.gwFix; }
   return { err, fix, ...log };
 }
 
@@ -213,6 +213,27 @@ function runDecisionGateGuard() {
   };
 }
 
+// 會辦沿用承辦人的檔號與決行層級時：範本寫的層級不算數，要以便簽上看得到的為準（2026-12-28）
+function runKeptLevelGuard() {
+  const level = (html) => {
+    const dom = new JSDOM(`<body>${html}<select id="decisionSelector"><option>第二層決行</option></select></body>`, { runScripts: 'outside-only' });
+    dom.window.eval(fs.readFileSync(target, 'utf8'));
+    return [dom.window.__gwPaperLevel(), dom.window.__gwCheckSendSign];
+  };
+  const job = { allowDecisionSend: true, level: '第二層決行', reviewKind: 'check', fileNoKept: true };
+  const [l2, chk] = level('<div id="決行層級">第二層決行</div>');
+  const [l1] = level('<div id="決行層級">第一層決行</div>');
+  const [none] = level('');
+  const [mixed] = level('<div id="決行層級">第二層決行</div><div id="決行層級">第一層決行</div>');
+  return {
+    l2Allows: l2 === '第二層決行' && chk('決行', '', job, l2) === '',
+    l1Blocks: /不是「第二層決行」/.test(chk('決行', '', job, l1)),
+    noneBlocks: none === '' && /看不出便簽上原本的決行層級/.test(chk('決行', '', job, none)),
+    mixedBlocks: mixed === '' && !!chk('決行', '', job, mixed),
+    normalSend: chk('陳核', '虛構主任', job, '') === '',
+  };
+}
+
 async function runCoUnitsExactMatch() {
   const dom = new JSDOM('<body><div class="textButtonMode">會辦單位</div><iframe id="coFrame"></iframe></body>', { runScripts: 'outside-only' });
   const w = dom.window;
@@ -341,6 +362,13 @@ async function runArchiveWaitForSigning() {
     && r306.fix && r306.fix.field === 'cls' && r306.fix.fileClass === '119' && r306.fix.caseNo === '01' && r306.fix.altCaseNo === '1'
     && /可能是 1/.test(r306.err || '') && /已安全暫停/.test(r306.err || '');
   results.push(`${ok306 ? '通過' : '失敗'}：遇 306 分類號未立案立即安全煞車、絕不連撞第 2 次存檔，並附結構化建議案次號${ok306 ? '' : '\n      ' + JSON.stringify(r306)}`);
+
+  const k306 = await run306Guard({ fileClass: '119', caseNo: '01', fileNoKept: true });
+  const okK306 = k306.saveClicks === 1 && k306.fileNoClicks === 0 && !k306.fix && /便簽上原本的檔號/.test(k306.err || '') && !/119|我的設定/.test(k306.err || '');
+  results.push(`${okK306 ? '通過' : '失敗'}：沿用承辦人檔號時遇 306 → 一樣立刻停下，但不會叫老師改自己的設定${okK306 ? '' : '\n      ' + JSON.stringify(k306)}`);
+  const kl = runKeptLevelGuard();
+  const okKl = Object.values(kl).every(Boolean);
+  results.push(`${okKl ? '通過' : '失敗'}：沿用承辦人決行層級時，自動決行只認便簽上的層級，看不出來或不只一種就停下${okKl ? '' : '\n      ' + JSON.stringify(kl)}`);
 
   const sr = await runSaveRaceGuard();
   const okSr = sr.saveDocCalls === 1 && sr.sendClicks === 0 && sr.menuSaveClicks === 0 && /306/.test(sr.err || '') && sr.tbClicked === 1 && sr.mnClicked === 0;

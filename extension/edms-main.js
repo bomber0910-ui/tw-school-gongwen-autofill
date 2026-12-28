@@ -241,6 +241,17 @@
       if (!retry) return setFileNo(cls, caseNo, true);
       throw new Error('保存年限沒有帶入，請自己按「檔號」重新點一次分類號 ' + cls);
     }
+    ourFileNo = fileNoText();
+  }
+  // 便簽上「檔號」那一區現在的字。跟外掛剛填好時一樣，就是照老師的設定填的，換選另一個意見可以再更新；
+  // 不一樣就是承辦人填的、老師自己改過的，或是換了另一份公文
+  let ourFileNo = null;
+  function fileNoText() {
+    const docs = [document];
+    for (let i = 0; i < window.frames.length; i++) {
+      try { docs.push(window.frames[i].document); } catch (e) { /* 跨網域略過 */ }
+    }
+    return docs.map((d) => { const o = d.querySelector && d.querySelector('ol#檔號'); return o ? (o.textContent || '').replace(/\s+/g, '') : ''; }).join('|');
   }
   function inPostBack(f) {
     try {
@@ -1068,6 +1079,21 @@
     }
     return '';
   }
+  // 會辦時沒有更動決行層級，層級是承辦人設的：只認便簽上看得到的字；看不到、或同時有好幾種就回傳空白
+  function paperLevel() {
+    const docs = [document];
+    for (let i = 0; i < window.frames.length; i++) {
+      try { docs.push(window.frames[i].document); } catch (e) { /* 跨網域略過 */ }
+    }
+    const found = new Set();
+    for (const d of docs) {
+      for (const el of (d.querySelectorAll ? d.querySelectorAll('[id*="決行層級"]') : [])) {
+        for (const m of (el.textContent || '').match(/第[一二三]層決行/g) || []) found.add(m);
+      }
+    }
+    return found.size === 1 ? [...found][0] : '';
+  }
+  window.__gwPaperLevel = paperLevel; // 給測試用
   function checkSendSignTarget(evn, user, job, pageLevel) {
     const allowDecision = !!(job && job.allowDecisionSend);
     if (/^退回/.test(evn)) return '傳送方式是「退回」，為安全起見請自己確認後再按確定';
@@ -1075,7 +1101,9 @@
       if (job && job.reviewKind === 'co') return '傳送方式是「決行」，但這筆用的是會辦意見，為安全起見請自己確認後再按確定';
       if (/發文/.test(evn)) return '傳送方式是「' + evn + '」，為避免誤發文請自己確認後再按確定';
       if (!allowDecision) return '傳送方式是「決行」：為避免誤決行，請自己確認按確定（處室主任若常做第二層決行，可在「我的設定」勾選「允許第二層自動決行」）';
-      const curLevel = String(pageLevel || (job && job.level) || '').trim();
+      const kept = !!(job && job.fileNoKept); // 層級沒有更動時，範本寫的層級不算數
+      const curLevel = String(pageLevel || (job && !kept && job.level) || '').trim();
+      if (kept && !curLevel) return '傳送方式是「決行」，但看不出便簽上原本的決行層級，為避免誤決行請自己確認後再按確定';
       if (curLevel && curLevel !== '第二層決行') {
         return '傳送方式是「決行」，但這份公文不是「第二層決行」（目前為「' + curLevel + '」），為避免誤決行請自己確認後再按確定';
       }
@@ -1095,6 +1123,10 @@
     const fixFileNo = async (err, where) => {
       const text = err.text || err.alertText || '';
       const isUnfiled = err.fixField === 'cls' || /分類號未立案|狀態碼\s*[：:]\s*306/.test(text);
+      // 檔號是承辦人原本填的：不是老師自己的設定有錯，不要帶去改設定
+      if (isUnfiled && job && job.fileNoKept) {
+        throw new Error(where + '時公文系統說「' + text + '」：這是便簽上原本的檔號，外掛沒有更動，已安全暫停');
+      }
       if (isUnfiled) {
         const alt = altCaseNo(curCaseNo);
         const hint = alt ? `（目前案次號 ${curCaseNo}，貴校立案格式可能是 ${alt}）` : '';
@@ -1120,7 +1152,7 @@
       await waitFor(() => !inPostBack(window), 8000);
       await sleep(1000);
     };
-    const check = (evn, user) => checkSendSignTarget(evn, user, job, readCurrentLevel());
+    const check = (evn, user) => checkSendSignTarget(evn, user, job, job && job.fileNoKept ? paperLevel() : readCurrentLevel());
     for (;;) {
       // 前面幾步（會辦單位、檔號）可能還在跟伺服器來回，等系統完全閒置再存，避免競態
       await waitFor(() => !inPostBack(window), 8000);
@@ -1214,6 +1246,7 @@
     busy = true;
     const job = ev.data.job || {};
     const steps = [];
+    let keepNo = false; // 會辦時便簽已有檔號：檔號與決行層級都不更動
     const reply = (ok, msg, fix, cancelled) => window.postMessage({ type: 'GW_SIGN_DONE', ok, msg, steps, fix, cancelled: !!cancelled }, '*');
     try {
       preflightGuard();
@@ -1228,9 +1261,17 @@
         // 先問再動手：按「取消」時連檔號、決行層級都不會被改到
         await waitFor(() => signParas().length, 5000);
         const approved = confirmOverwrite(job, '', steps);
-        if (job.fileClass) { await setFileNo(job.fileClass, job.caseNo || '01'); steps.push('檔號'); }
-        else steps.push(keepYear() ? '檔號未更動' : '檔號未填');
-        await setLevel(job.level || '第二層決行'); steps.push('決行層級');
+        // 會辦／核稿：便簽已經有檔號（承辦人填的）就整組保留；剛開的便簽檔號可能晚一點才載入，先等一下
+        if (job.review && (ourFileNo === null || fileNoText() !== ourFileNo)) {
+          await waitFor(() => keepYear() !== '', 1500);
+          keepNo = !!keepYear();
+        }
+        if (keepNo) steps.push('檔號未更動', '決行層級未更動');
+        else {
+          if (job.fileClass) { await setFileNo(job.fileClass, job.caseNo || '01'); steps.push('檔號'); }
+          else steps.push('檔號未填');
+          await setLevel(job.level || '第二層決行'); steps.push('決行層級');
+        }
         confirmOverwrite(job, approved, steps); // 草稿比較晚載入，或這段時間老師又打了字
         await setContent(fillPlaceholders(job.text || '')); steps.push('內容');
         const coList = (Array.isArray(job.coUnits) && job.coUnits.length)
@@ -1241,7 +1282,7 @@
       // 沒有檔號時公文系統不讓存檔（406），停在填好就好，不去撞
       if (job.autoSend && !steps.includes('檔號未填')) {
         await sleep(800);
-        const to = await sendSign(job); steps.push('傳送');
+        const to = await sendSign(keepNo ? { ...job, fileNoKept: true } : job); steps.push('傳送');
         reply(true, to);
       } else reply(true, '');
     } catch (err) {

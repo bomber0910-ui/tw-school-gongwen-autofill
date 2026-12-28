@@ -932,12 +932,15 @@
     }
     // 安全護欄：不再寫入重載後盲目自動補存的 pendingSendOnly（避免存檔異常重載時連撞公文系統後端）
     try { chrome.storage.local.remove('pendingSendOnly'); } catch (e) { /* ignore */ }
-    say(job.sendOnly ? '便簽已存檔，接著自動傳送…' : `填入中：${job.label}（${job.fileClass ? `檔號 ${job.fileClass}/${job.caseNo}、` : ''}${job.level}）${job.autoSend ? '，填好後自動傳送' : ''}…`, false, 0);
+    say(job.sendOnly ? '便簽已存檔，接著自動傳送…' : `填入中：${job.label}（${job.review ? '便簽已有檔號就不更動' : `${job.fileClass ? `檔號 ${job.fileClass}/${job.caseNo}、` : ''}${job.level}`}）${job.autoSend ? '，填好後自動傳送' : ''}…`, false, 0);
     window.postMessage({ type: 'GW_SIGN_FILL', job }, '*');
   }
   // 針對不同卡關點給各校組長聽得懂的「原因＋下一步怎麼做」指引與快速救援按鈕
   function buildHelpHint(rawMsg, steps) {
     const m = String(rawMsg || '');
+    if (/便簽上原本的檔號/.test(m)) {
+      return '\n👉 怎麼解決：請先跟承辦人確認檔號，再自己按左側「檔號」選好，按「儲存」與「傳送」就可以了，不用改「我的設定」';
+    }
     if (/分類號未立案|306/.test(m)) {
       return '\n👉 怎麼解決：1. 點下方按鈕打開「我的設定」，若只是案次號位數不同（01 與 1），直接點紅框裡的「✨ 一鍵把案次號改為 … 並儲存」就修好了；或照貴校以前辦過公文右上角的「分類號／案次號」修改後儲存　2. 回這份公文先關掉 306 提示窗，點左側「檔號」重選正確號碼後按「儲存」即可（外掛已安全暫停，絕不重複強制存檔）';
     }
@@ -980,9 +983,9 @@
     const stoppedAt = ev.data.steps.includes('內容') ? '傳送' : ['便簽', '檔號', '決行層級', '內容', '會辦單位'][ev.data.steps.length] || '';
     const noFileNo = ev.data.steps.includes('檔號未填');
     const ownFileNo = !noFileNo && !ev.data.steps.includes('檔號未更動'); // 檔號是照老師的設定填的
-    const filled = ev.data.steps.filter((x) => !/^(便簽|傳送|檔號未填|檔號未更動)$/.test(x)).join('、');
+    const filled = ev.data.steps.filter((x) => !/^(便簽|傳送|檔號未填|(?:檔號|決行層級)未更動)$/.test(x)).join('、');
     const msg = ev.data.ok && !ownFileNo && !ev.data.steps.includes('傳送')
-      ? `✓ 已填好便簽：${filled}。${noFileNo ? `檔號還沒填${wantedSend ? '，所以沒有自動傳送' : ''}，請按左側「檔號」選好，` : '檔號沒有更動，請檢查後'}再自己按「儲存」與「傳送」。`
+      ? `✓ 已填好便簽：${filled}。${noFileNo ? `檔號還沒填${wantedSend ? '，所以沒有自動傳送' : ''}，請按左側「檔號」選好，` : '檔號和決行層級沒有更動，請檢查後'}再自己按「儲存」與「傳送」。`
       : ev.data.ok
       ? ev.data.steps.includes('傳送')
         ? `✓ 已填好便簽並送出（${ev.data.msg}）。`

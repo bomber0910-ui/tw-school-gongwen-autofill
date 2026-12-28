@@ -123,6 +123,9 @@ async function main() {
     const v = await menu({ ...base, reviewTemplates: mine }, '受會');
     const j = await v.pick('知悉');
     check('有填檔號 → 會辦照舊帶檔號', !!j && j.review === true && j.fileClass === '019', JSON.stringify(j));
+    const hint = (x) => (x.m.querySelector('.gw-sm-keep') || {}).textContent || '';
+    const main = await menu({ ...base, reviewTemplates: mine }, '主辦');
+    check('會辦選單說明便簽已有檔號就不更動，主辦選單沒有這句', /檔號和決行層級都不更動/.test(hint(v)) && main.labels.length > 0 && !hint(main), JSON.stringify([hint(v), hint(main)]));
     v.W.GW_APPLY_CONFIG({ ...base, classes: [], reviewTemplates: mine });
     check('把檔號刪光再存 → 開著的頁面不會繼續用舊檔號', v.W.GW_FILE_CLASSES.length === 0 && v.W.GW_CONFIGURED === false, JSON.stringify(v.W.GW_FILE_CLASSES));
   }
