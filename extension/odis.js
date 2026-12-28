@@ -463,7 +463,7 @@
     }
 
     // 3. 次優先：直接放在公文清單表格正上方
-    const firstBtn = doc.querySelector('.gw-btns');
+    const firstBtn = doc.querySelector('.gw-btns') || listRows(doc)[0];
     const tbl = firstBtn && firstBtn.closest('table');
     if (tbl && tbl.parentElement) return { kind: 'before', el: tbl };
 
@@ -471,7 +471,9 @@
     return { kind: 'float', el: doc.body };
   }
   function placeToggle(doc) {
-    if (doc.querySelector('.gw-toggle') || !doc.querySelector('.gw-btns')) return;
+    if (doc.querySelector('.gw-toggle')) return;
+    // 整頁都是沒有電子檔的公文時，也要有工具列（複製清單）；只限公文清單頁
+    if (!doc.querySelector('.gw-btns') && !(/USER_LIST_WORK/i.test(location.pathname) && listRows(doc).length)) return;
     const btn = doc.createElement('button');
     btn.type = 'button';
     btn.className = 'gw-toggle';
@@ -812,15 +814,9 @@
         if (it) it.include = cb.checked;
       });
     });
-    const buildUrls = () => {
-      const to = toInput.value.trim();
-      const su = subjInput.value.trim() || draft.subject;
-      const body = draft.plainBody.length > 1500 ? draft.plainBody.slice(0, 1480) + '\n…（完整內容請點「複製內文」貼上）' : draft.plainBody;
-      return {
-        gmail: `https://mail.google.com/mail/?view=cm&fs=1${to ? '&to=' + encodeURIComponent(to) : ''}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}`,
-        mailto: `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}`,
-      };
-    };
+    const mailUrl = (kind, copied) => globalThis.GW_MAIL_URL(kind, {
+      to: toInput.value.trim(), subject: subjInput.value.trim() || draft.subject, body: draft.plainBody, copied,
+    });
     const calBtn = back.querySelector('#gw-em-cal');
     if (calBtn && draft.calendar && draft.calendar.url) {
       calBtn.addEventListener('click', () => {
@@ -870,15 +866,18 @@
       });
     });
     back.querySelector('#gw-em-gmail').addEventListener('click', async () => {
-      await copyRichEmail(draft);
+      const copied = await copyRichEmail(draft);
       markEmailUsed();
-      window.open(buildUrls().gmail, '_blank', 'noopener');
-      status.textContent = '✓ 已開啟 Gmail 並預填主旨／內文（完整排版內文也已先複製好！）';
+      const m = mailUrl('gmail', copied);
+      window.open(m.url, '_blank', 'noopener');
+      status.textContent = m.full ? `✓ 已開啟 Gmail 並預填主旨／內文${copied ? '（完整排版內文也已先複製好！）' : ''}` : `✓ 已開啟 Gmail。${m.note}`;
     });
     back.querySelector('#gw-em-mailto').addEventListener('click', async () => {
-      await copyRichEmail(draft);
+      const copied = await copyRichEmail(draft);
       markEmailUsed();
-      location.href = buildUrls().mailto;
+      const m = mailUrl('mailto', copied);
+      location.href = m.url;
+      status.textContent = m.full ? '✓ 已開啟預設信箱並預填主旨／內文' : `✓ 已開啟預設信箱。${m.note}`;
     });
     doc.body.appendChild(back);
     releaseFocus = trapFocus(back, triggerEl);
@@ -1152,13 +1151,21 @@
     const d = new Date(Number(m[1]) + 1911, Number(m[2]) - 1, Number(m[3]));
     return isNaN(d) ? null : d;
   }
+  // 清單上的每一件公文。沒有電子檔的公文（紙本來文、自創簽稿）不會有外掛按鈕，但限辦提醒和複製清單不能漏掉（2026-12-28 彰化版先發現）
+  function listRows(doc) {
+    const rows = new Set([...doc.querySelectorAll('.gw-btns')].map((w) => w.closest('tr')).filter(Boolean));
+    for (const el of doc.querySelectorAll(`${SEL_EDMS_OPEN}, ${SEL_GDMS_MSG}, td[onclick*="OpenPopMenuUser("]`)) {
+      const tr = el.closest('tr');
+      if (tr && !rows.has(tr) && !tr.querySelector('table') && rowMeta(tr).docNo) rows.add(tr);
+    }
+    return [...rows].sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1)); // 照畫面上的順序
+  }
   function markDueDates(doc) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    // 只看真正包含 .gw-btns 的「最內層資料列」，絕不掃到包住整張表格的外層排版 <tr>
-    for (const w of doc.querySelectorAll('.gw-btns')) {
-      const tr = w.closest('tr');
-      if (!tr || tr.querySelector('table')) continue;
+    // 只看「最內層資料列」，絕不掃到包住整張表格的外層排版 <tr>
+    for (const tr of listRows(doc)) {
+      if (tr.querySelector('table')) continue;
       const ci = colIndex(tr, /^限辦日期$/) >= 0 ? colIndex(tr, /^限辦日期$/) : colIndex(tr, /限辦日期|辦理期限/);
       if (ci < 0 || !tr.cells[ci]) continue;
       const td = tr.cells[ci];
@@ -1192,9 +1199,7 @@
   }
   function buildPageSummaryLines(doc) {
     const out = [];
-    for (const w of doc.querySelectorAll('.gw-btns')) {
-      const tr = w.closest('tr');
-      if (!tr) continue;
+    for (const tr of listRows(doc)) {
       const mt = rowMeta(tr);
       const ci = colIndex(tr, /^限辦日期$/) >= 0 ? colIndex(tr, /^限辦日期$/) : colIndex(tr, /限辦日期|辦理期限/);
       const dueM = ci >= 0 && tr.cells[ci] ? ((tr.cells[ci].textContent || '').trim().match(/^\d{2,3}\/\d{1,2}\/\d{1,2}/) || [])[0] || '' : '';

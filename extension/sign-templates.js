@@ -10,6 +10,27 @@
   'use strict';
   const E = root.GW_EDITION || {};
   const D = E.defaults || {};
+  // 轉寄的寫信網址（清單與公文製作視窗共用）。中文每個字放進網址要 9 個字元，太長會打不開：
+  // Gmail 超過約 8,200 字元會回 400；還沒登入時要先轉去登入頁，7,800 就會失敗（2026-12-28 實測，彰化版先發現）。
+  // 預設信箱由 Windows 交給郵件軟體開啟，彰化版實測超過約 2,000 字元就不穩，所以抓更短。
+  // 放不下時不放半截內文（再貼完整版會重複），改放一行提示，請老師貼上已經複製好的完整內文
+  const MAIL_MAX = { gmail: 7000, mailto: 1900 };
+  root.GW_MAIL_URL = (kind, { to = '', subject = '', body = '', copied = false }) => {
+    const e = encodeURIComponent;
+    const make = (t, s, b) => (kind === 'mailto' ? `mailto:${e(t)}?subject=${e(s)}&body=${e(b)}`
+      : `https://mail.google.com/mail/?view=cm&fs=1${t ? '&to=' + e(t) : ''}&su=${e(s)}&body=${e(b)}`);
+    const tip = copied ? '（內文較長，已經幫您複製好了：請刪掉這一行，按 Ctrl+V 貼上）' : '（內文較長：請回公文系統按「複製內文」，再貼到這裡）';
+    const tries = [[to, subject, body], [to, subject, tip], ['', subject, tip], ['', [...subject].slice(0, 80).join(''), tip]];
+    const i = tries.findIndex((x) => make(...x).length <= MAIL_MAX[kind]);
+    const k = i < 0 ? tries.length - 1 : i;
+    const note = [
+      k > 0 && (copied ? '內文較長放不進去，完整內文已經複製好，請在信裡按 Ctrl+V 貼上' : '內文較長放不進去，請按「複製內文」再貼到信裡'),
+      k > 1 && to && '收件人太多沒有帶入，請自己貼上',
+      k > 2 && '主旨太長只帶入前面一段',
+    ].filter(Boolean).join('；');
+    return { url: make(...tries[k]), full: k === 0, note };
+  };
+
   function normCoUnits(t) {
     if (t && Array.isArray(t.coUnits)) {
       return t.coUnits

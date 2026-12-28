@@ -684,15 +684,9 @@
       } catch (e) { /* fallback */ }
       try { await navigator.clipboard.writeText(draft.plainBody || ''); return true; } catch (e) { return false; }
     };
-    const buildUrls = () => {
-      const to = toIn.value.trim();
-      const su = back.querySelector('.em-subj').value.trim() || draft.subject;
-      const body = draft.plainBody.length > 1500 ? draft.plainBody.slice(0, 1480) + '\n…（完整內容請按「複製內文」貼上）' : draft.plainBody;
-      return {
-        gmail: `https://mail.google.com/mail/?view=cm&fs=1${to ? '&to=' + encodeURIComponent(to) : ''}&su=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}`,
-        mailto: `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(su)}&body=${encodeURIComponent(body)}`,
-      };
-    };
+    const mailUrl = (kind, copied) => globalThis.GW_MAIL_URL(kind, {
+      to: toIn.value.trim(), subject: back.querySelector('.em-subj').value.trim() || draft.subject, body: draft.plainBody, copied,
+    });
     const calBtn = back.querySelector('.em-cal');
     if (calBtn && draft.calendar && draft.calendar.url) {
       calBtn.addEventListener('click', () => {
@@ -724,15 +718,18 @@
       st.textContent = ok ? '✓ 已複製乾淨排版內文！' : '⚠ 複製失敗，請手動選取文字複製';
     });
     back.querySelector('.em-gmail').addEventListener('click', async () => {
-      await copyIt();
+      const copied = await copyIt();
       markEmailUsed();
-      window.open(buildUrls().gmail, '_blank', 'noopener');
-      st.textContent = '✓ 已開啟 Gmail 並預填主旨／內文（完整排版內文已複製）';
+      const m = mailUrl('gmail', copied);
+      window.open(m.url, '_blank', 'noopener');
+      st.textContent = m.full ? `✓ 已開啟 Gmail 並預填主旨／內文${copied ? '（完整排版內文已複製）' : ''}` : `✓ 已開啟 Gmail。${m.note}`;
     });
     back.querySelector('.em-mailto').addEventListener('click', async () => {
-      await copyIt();
+      const copied = await copyIt();
       markEmailUsed();
-      location.href = buildUrls().mailto;
+      const m = mailUrl('mailto', copied);
+      location.href = m.url;
+      st.textContent = m.full ? '✓ 已開啟預設信箱並預填主旨／內文' : `✓ 已開啟預設信箱。${m.note}`;
     });
     shadow.appendChild(back);
     setTimeout(() => toIn.focus(), 20);

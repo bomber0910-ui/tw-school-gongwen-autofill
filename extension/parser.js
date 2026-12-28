@@ -1346,10 +1346,7 @@
     }
     htmlParts.push('</div>');
     const htmlBody = htmlParts.join('');
-    // Gmail URL 有長度上限，過長時截斷並提示使用者可按「複製內文」貼上完整版
-    const safeBodyForUrl = plainBody.length > 1500 ? plainBody.slice(0, 1480) + '\n…（完整內容已備妥，可按外掛「複製內文」貼上）' : plainBody;
-    const gmailUrl = `https://mail.google.com/mail/?view=cm&fs=1&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(safeBodyForUrl)}`;
-    const mailtoUrl = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(safeBodyForUrl)}`;
+    // 寫信網址由 sign-templates.js 的 GW_MAIL_URL 產生（收件人、主旨可能被老師改過，按下去才組）
     // 獨立產出符合校網 AA/AAA 規範的無障礙 HTML 原始碼（非 XOOPS 學校也能複製去貼 Google Sites／公告板）
     let a11yHtml = '';
     try {
@@ -1359,7 +1356,7 @@
     } catch (e) { a11yHtml = ''; }
     if (!a11yHtml) a11yHtml = htmlBody;
     const calendar = buildCalendarUrl(obj, meta);
-    return { subject, speed: spdRaw, speedPrefix: prefix, plainBody, htmlBody, a11yHtml, calendar, gmailUrl, mailtoUrl, skipped: skippedNames || [] };
+    return { subject, speed: spdRaw, speedPrefix: prefix, plainBody, htmlBody, a11yHtml, calendar, skipped: skippedNames || [] };
   }
 
   const api = {
