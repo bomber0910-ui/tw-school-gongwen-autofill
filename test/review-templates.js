@@ -39,11 +39,11 @@ const mine = {
 };
 
 // tab：目前選取的分頁（主辦／受會／會核）
-async function menu(cfg, tab) {
+async function menu(cfg, tab, initStore = {}) {
   const cls = (t) => (t === tab ? 'UltraWebTab1_2' : 'UltraWebTab1_0');
   const p = page('https://odis.tycg.gov.tw/USER/USER_LIST_WORK.aspx', `<table><tr><td class="${cls('主辦')}">主辦公文(1)</td><td class="${cls('受會')}">受會公文(1)</td><td class="${cls('決行')}">決行公文(0)</td><td class="${cls('會核')}">會核公文(1)</td></tr></table>
 <input type="submit" value="查  詢"><table><tr><td>速別</td><td>公文文號</td><td>主旨</td></tr>
-<tr><td><input type="image" onclick="javascript:EDMS_Open_File('x')"></td><td onclick="OpenPopMenuUser(event,'1','1150007634')"><a onclick="js_clsGDOC.EDOCWinOpen('376439751Y','376439638X')">1150007634</a></td><td onclick="OpenPopMenuUser(event,'1','1150007634')">主旨</td></tr></table>`);
+<tr><td><input type="image" onclick="javascript:EDMS_Open_File('x')"></td><td onclick="OpenPopMenuUser(event,'1','1150007634')"><a onclick="js_clsGDOC.EDOCWinOpen('376439751Y','376439638X')">1150007634</a></td><td onclick="OpenPopMenuUser(event,'1','1150007634')">主旨</td></tr></table>`, initStore);
   p.W.eval(read('edition.js'));
   p.W.eval(read('sign-templates.js'));
   p.W.GW_APPLY_CONFIG(cfg);
@@ -52,6 +52,7 @@ async function menu(cfg, tab) {
   const btn = p.d.querySelector('.gw-btn.sign');
   if (!btn) return { ...p, noButton: true, labels: [], groups: [], auto: null, pick: async () => null };
   btn.click();
+  await sleep(30);
   const m = p.d.querySelector('.gw-signmenu');
   const name = (b) => [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
   return {
@@ -82,11 +83,11 @@ async function main() {
     check(`${tab}：自動傳送預設不勾（設定前後都一樣）`, old.auto === false && now.auto === false);
   }
   {
-    const r = await menu({ ...base, reviewTemplates: mine }, '主辦');
+    const r = await menu({ ...base, reviewTemplates: mine }, '主辦', { gwSignSuccessCount: 1 });
     check('主辦：✍ 簽辦選單不受影響，不會出現會辦／核稿意見', same(r.labels, ['承辦用範本']) && !r.groups.length, JSON.stringify(r.labels));
     const job = await r.pick('承辦用範本');
     check('主辦：簽辦工作不帶組別', !!job && !job.reviewKind, JSON.stringify(job));
-    check('主辦：自動傳送的選擇會記住', r.saved.signAutoSend === true, JSON.stringify(r.saved.signAutoSend));
+    check('主辦（已使用過的老用戶）：自動傳送的選擇會記住', r.saved.signAutoSend === true, JSON.stringify(r.saved.signAutoSend));
     const v = await menu({ ...base, reviewTemplates: mine }, '受會');
     await v.pick('知悉');
     check('用紫色選單不會改到主辦「自動傳送」記住的選擇', !!v.saved.pendingSign && !('signAutoSend' in v.saved), JSON.stringify(v.saved.signAutoSend));

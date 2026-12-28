@@ -32,6 +32,8 @@
 
   let cfg = null; // 畫面上的工作副本
   let autoCreateUrl = ''; // 曾開過支援的校網新增公告頁時自動記住的網址
+  let schoolCaseStyle = null; // 從已辦公文自動偵測到的貴校案次號格式 { style, sample }
+  let caseStyleDismissed = '';
   let lastSavedOffice = '';
   let lastSavedCreateUrl = '';
   let dirty = false;
@@ -218,15 +220,65 @@
   }
   function touch() { dirty = true; setMsg('有修改還沒儲存。', ''); refreshSide(); }
 
+  function renderSchoolStyleTip() {
+    const box = $('#school-style-tip');
+    if (!box) return;
+    const cs = globalThis.GW_CASE_STYLE;
+    const st = schoolCaseStyle && schoolCaseStyle.style;
+    if (!cs || !st || caseStyleDismissed === st || (fixing && fixing.field === 'cls')) {
+      box.hidden = true;
+      box.textContent = '';
+      return;
+    }
+    const bad = cs.findMismatches(cfg && cfg.classes, st);
+    if (!bad.length) {
+      box.hidden = true;
+      box.textContent = '';
+      return;
+    }
+    const sample = cs.sampleOf(st);
+    box.textContent = '';
+    box.append(
+      el('p', { text: `💡 偵測到貴校已辦公文的案次號格式為${cs.labelOf(st)}，目前下方有 ${bad.length} 組檔號案次號不同，簽辦可能跳出 306 未立案` }),
+      el('div', { class: 'row-act' }, [
+        el('button', {
+          type: 'button',
+          class: 'btn pri sm',
+          id: 'apply-school-case-style',
+          text: `✨ 一鍵全部改為 ${sample} 並儲存`,
+          onclick: async () => {
+            cfg.classes = cs.applyToClasses(cfg.classes, st);
+            renderClasses();
+            dirty = true;
+            refreshSide();
+            await save(`✓ 已將所有檔號的案次號改為貴校格式（${sample}）並儲存！`);
+            renderSchoolStyleTip();
+          },
+        }),
+        el('button', {
+          type: 'button',
+          class: 'btn sm ghost',
+          text: '先略過',
+          onclick: () => {
+            caseStyleDismissed = st;
+            if (hasChrome) chrome.storage.local.set({ gwCaseStyleDismissed: st }).catch(() => {});
+            renderSchoolStyleTip();
+          },
+        }),
+      ]),
+    );
+    box.hidden = false;
+  }
+
   function renderClasses() {
     const box = $('#cls-list');
     box.textContent = '';
     const n = cfg.classes.length;
     cfg.classes.forEach((c, i) => {
       const move = (d) => { const j = i + d; [cfg.classes[i], cfg.classes[j]] = [cfg.classes[j], cfg.classes[i]]; renderClasses(); touch(); box.children[j].querySelector('input').focus(); };
-      const cls = el('input', { type: 'text', value: c.cls, 'data-role': 'cls', inputmode: 'numeric', placeholder: '例如 019', 'aria-label': `第 ${i + 1} 個檔號`, oninput: (e) => { c.cls = e.target.value.trim(); e.target.classList.remove('bad'); touch(); } });
+      const cls = el('input', { type: 'text', value: c.cls, 'data-role': 'cls', inputmode: 'numeric', placeholder: '例如 019', 'aria-label': `第 ${i + 1} 個檔號`, oninput: (e) => { c.cls = e.target.value.trim(); e.target.classList.remove('bad'); touch(); renderSchoolStyleTip(); } });
       const name = el('input', { type: 'text', value: c.name, placeholder: '例如 綜合業務', 'aria-label': `第 ${i + 1} 個檔號名稱`, oninput: (e) => { c.name = e.target.value; touch(); } });
-      const caseNo = el('input', { type: 'text', value: c.caseNo || '01', 'data-role': 'case-no', placeholder: '01 或 1', inputmode: 'numeric', 'aria-label': `第 ${i + 1} 個案次號`, oninput: (e) => { c.caseNo = e.target.value.trim(); e.target.classList.remove('bad'); touch(); } });
+      const caseNo = el('input', { type: 'text', value: c.caseNo || '01', 'data-role': 'case-no', placeholder: '01 或 1', inputmode: 'numeric', 'aria-label': `第 ${i + 1} 個案次號`, oninput: (e) => { c.caseNo = e.target.value.trim(); e.target.classList.remove('bad'); touch(); renderSchoolStyleTip(); } });
       const up = el('button', { type: 'button', class: 'btn sm', text: '↑ 上移', disabled: i === 0, 'aria-label': `將第 ${i + 1} 個檔號往上移`, onclick: () => move(-1) });
       const down = el('button', { type: 'button', class: 'btn sm', text: '↓ 下移', disabled: i === n - 1, 'aria-label': `將第 ${i + 1} 個檔號往下移`, onclick: () => move(1) });
       const del = el('button', { type: 'button', class: 'btn sm danger', text: '刪除', 'aria-label': `刪除第 ${i + 1} 個檔號`, onclick: () => { cfg.classes.splice(i, 1); renderClasses(); touch(); } });
@@ -237,6 +289,7 @@
         el('div', { class: 'row-act cls-act' }, [up, down, del]),
       ]));
     });
+    renderSchoolStyleTip();
   }
 
   function renderTemplates() {
@@ -651,6 +704,7 @@
       tipKids.push(el('div', { class: 'fix-tip-act' }, [quickBtn]));
     }
     hit.row.before(el('div', { class: 'fix-tip', role: 'alert' }, tipKids));
+    renderSchoolStyleTip();
     hit.input.classList.add('bad');
     hit.input.addEventListener('input', () => hit.input.classList.remove('bad'), { once: true });
     setMsg('⚠ ' + text, 'err');
@@ -1549,8 +1603,14 @@
   });
 
   async function load() {
-    const [saved, autoUrl] = await Promise.all([store.get(), store.getAutoCreateUrl()]);
+    const [saved, autoUrl, styleData] = await Promise.all([
+      store.get(),
+      store.getAutoCreateUrl(),
+      hasChrome ? chrome.storage.local.get(['gwSchoolCaseStyle', 'gwCaseStyleDismissed']).catch(() => ({})) : Promise.resolve({}),
+    ]);
     autoCreateUrl = autoUrl || '';
+    schoolCaseStyle = (styleData && styleData.gwSchoolCaseStyle) || null;
+    caseStyleDismissed = (styleData && styleData.gwCaseStyleDismissed) || '';
     cfg = saved ? {
       version: 1, office: saved.office || '', title: saved.title || '', createUrl: saved.createUrl || '',
       appendFileType: !!saved.appendFileType, includeDocNoInMain: !!saved.includeDocNoInMain,

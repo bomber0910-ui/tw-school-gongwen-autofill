@@ -39,6 +39,7 @@ BASIC = [
     ['node', 'test/edms-send.js', 'extension/edms-main.js'],
     ['node', 'test/incoming-time.js', 'extension/edms-main.js'],
     ['node', 'test/setup-fix.js', 'extension'],
+    ['node', 'test/school-safety-guards.js', 'extension'],
     ['node', 'test/review-templates.js', 'extension'],
     ['node', 'test/diag-copy.js', 'extension'],
     ['node', 'test/seo-geo.js'],
