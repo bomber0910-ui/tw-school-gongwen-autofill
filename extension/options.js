@@ -816,7 +816,8 @@
     if (!v.title) return bad('#title', '請填職稱（校網發布者會用它自動選你）');
     if (v.createUrl && !normalizeCreateUrl(v.createUrl)) return bad('#create-url', '校網網址格式不對：請貼上桃園市學校網址（例如 https://www.ltes.tyc.edu.tw）或「新增公告」完整網址，或先留空');
     const clsInputs = [...document.querySelectorAll('#cls-list .cls-row input:first-of-type')];
-    if (!v.classes.length) return bad(clsInputs[0] || '#add-cls', '請至少填一個檔號');
+    const rvOn = !!(v.reviewTemplates && v.reviewTemplates.on);
+    if (!v.classes.length && !rvOn) return bad(clsInputs[0] || '#add-cls', '請至少填一個檔號（只收受會公文、用不到檔號的話，打開下面的「我的會辦／核稿意見」就可以不填）');
     for (let i = 0; i < cfg.classes.length; i++) {
       const c = cfg.classes[i].cls.trim();
       if (c && !/^\d{1,6}$/.test(c)) return bad(document.querySelectorAll('#cls-list .cls-row')[i].querySelector('input'), `檔號「${c}」只能是數字`);
@@ -885,7 +886,9 @@
       if ($('#go-odis-after-save')) $('#go-odis-after-save').hidden = false;
       const rv = v.reviewTemplates;
       const rvDone = rv && rv.on ? `、${rv.co.length + rv.check.length} 個會辦／核稿意見` : '';
-      const done = `✓ 已儲存並套用：${v.templates.length} 個範本、${v.classes.length} 個檔號${rvDone}。公文系統下次按「✍ 簽辦」就是新的設定。`;
+      const done = !v.classes.length
+        ? `✓ 已儲存並套用：${rv.co.length + rv.check.length} 個會辦／核稿意見，受會公文按「✍ 會辦」就能用。還沒填檔號，主辦公文要簽辦時再回來填。`
+        : `✓ 已儲存並套用：${v.templates.length} 個範本、${v.classes.length} 個檔號${rvDone}。公文系統下次按「✍ 簽辦」就是新的設定。`;
       if (!fixing) setMsg(customMsg || done, 'ok');
       else if (stillWrong(v)) {
         setMsg(`⚠ 已儲存，但紅框那一格還沒改到`, 'err');

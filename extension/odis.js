@@ -1753,13 +1753,14 @@
     const baseT = globalThis.GW_SIGN_TEMPLATES || [];
     // 紫色「✍ 會辦」：設定過「我的會辦／核稿意見」就只顯示那一區，還沒設定的維持原本選單
     const mine = isReview ? globalThis.GW_REVIEW_TEMPLATES : null;
-    const T = mine ? [...mine.co, ...mine.check] : isReview ? [...(globalThis.GW_DEFAULT_REVIEW_TEMPLATES || []), ...baseT] : baseT;
+    const T = mine ? [...mine.co, ...mine.check] : isReview ? [...(globalThis.GW_DEFAULT_REVIEW_TEMPLATES || []), ...(globalThis.GW_CONFIGURED ? baseT : [])] : baseT;
     const groupHead = (i) => (mine && (i === 0 || T[i].kind !== T[i - 1].kind) ? `<div class="gw-sm-g">${T[i].kind === 'co' ? '會辦意見' : '核稿意見'}</div>` : '');
     const C = globalThis.GW_FILE_CLASSES || [];
     const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
     const meta = rowMeta(tr);
     const docNo = meta.docNo;
-    const ready = isReview ? (C.length > 0 || !!(globalThis.GW_CONFIGURED)) : (!!globalThis.GW_CONFIGURED && baseT.length && C.length);
+    // 會辦只填意見，沒設定常用檔號也能用；主辦簽辦一定要有檔號
+    const ready = isReview ? T.length > 0 : (!!globalThis.GW_CONFIGURED && baseT.length && C.length);
     const rec = ready && globalThis.GW_RECOMMEND_TEMPLATE ? globalThis.GW_RECOMMEND_TEMPLATE(T, meta.subject) : null;
     const m = doc.createElement('div');
     m.className = 'gw-signmenu';
@@ -1820,7 +1821,7 @@
       const shouldSaveAuto = !isReview && (!firstSignGuardActive || autoTouched || autoSend);
       try {
         // 「自動傳送」的記憶只給主辦簽辦用；會辦一律預設不勾；新手試跑安全帶沒手動切換前不鎖死 signAutoSend: false
-        await chrome.storage.local.set({ ...(shouldSaveAuto ? { signAutoSend: autoSend } : {}), pendingSign: { docNo, ts: Date.now(), label: t.label, text: t.text, level: t.level, coUnit: t.coUnit || '', coUnitParent: t.coUnitParent || '', coUnits: t.coUnits || [], reviewKind: t.kind || '', fileClass: c.cls, caseNo: c.caseNo, autoSend, allowDecisionSend: !!globalThis.GW_ALLOW_DECISION_SEND } });
+        await chrome.storage.local.set({ ...(shouldSaveAuto ? { signAutoSend: autoSend } : {}), pendingSign: { docNo, ts: Date.now(), label: t.label, text: t.text, level: t.level, coUnit: t.coUnit || '', coUnitParent: t.coUnitParent || '', coUnits: t.coUnits || [], review: isReview, reviewKind: t.kind || '', fileClass: c.cls, caseNo: c.caseNo, autoSend, allowDecisionSend: !!globalThis.GW_ALLOW_DECISION_SEND } });
       } catch (err) {
         if (isCtxInvalid(err)) { showReloadCard(doc); closeSignMenu(); return; }
         b.textContent = '擴充功能已更新，請重新整理公文系統'; return;

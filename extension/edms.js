@@ -795,15 +795,15 @@
     const isRv = b.dataset.rvI !== undefined;
     const t = isRv ? reviewItems[Number(b.dataset.rvI)] : T[Number(b.dataset.i)];
     if (!t) return;
-    if (!C.length) {
+    if (!C.length && !isRv) { // 會辦／核稿只填意見，沒設定常用檔號也能用
       panel.classList.remove('open');
       fab.setAttribute('aria-expanded', 'false');
       openFix({ field: 'cls', msg: '還沒設定檔號，請先到「⚙ 我的設定」填寫常用分類號' });
       say('⚠ 還沒設定檔號（已開啟「⚙ 我的設定」並框出檔號欄位）', true, 0);
       return;
     }
-    const cls = (shadow.querySelector('input[name=cls]:checked') || {}).value || C[0].cls;
-    const c = C.find((x) => x.cls === cls) || C[0];
+    const cls = (shadow.querySelector('input[name=cls]:checked') || {}).value || (C[0] && C[0].cls) || '';
+    const c = C.find((x) => x.cls === cls) || C[0] || { cls: '', caseNo: '01' };
     panel.classList.remove('open');
     fab.setAttribute('aria-expanded', 'false');
     // 設定有問題就不開始填，直接帶到「我的設定」那一格
@@ -821,7 +821,7 @@
       firstSignGuardActive = false;
       try { chrome.storage.local.set({ signAutoSend: autoSend }); } catch (err) { /* ignore */ }
     }
-    run({ text: t.text, level: t.level, coUnit: t.coUnit || '', coUnitParent: t.coUnitParent || '', coUnits: t.coUnits || [], reviewKind: isRv ? (t.kind || '') : '', label: t.label, fileClass: c.cls, caseNo: c.caseNo, autoSend, allowDecisionSend: !!globalThis.GW_ALLOW_DECISION_SEND });
+    run({ text: t.text, level: t.level, coUnit: t.coUnit || '', coUnitParent: t.coUnitParent || '', coUnits: t.coUnits || [], review: isRv, reviewKind: isRv ? (t.kind || '') : '', label: t.label, fileClass: c.cls, caseNo: c.caseNo, autoSend, allowDecisionSend: !!globalThis.GW_ALLOW_DECISION_SEND });
   });
   const autoCb = $('.auto');
   if (autoCb) {
@@ -932,7 +932,7 @@
     }
     // 安全護欄：不再寫入重載後盲目自動補存的 pendingSendOnly（避免存檔異常重載時連撞公文系統後端）
     try { chrome.storage.local.remove('pendingSendOnly'); } catch (e) { /* ignore */ }
-    say(job.sendOnly ? '便簽已存檔，接著自動傳送…' : `填入中：${job.label}（檔號 ${job.fileClass}/${job.caseNo}、${job.level}）${job.autoSend ? '，填好後自動傳送' : ''}…`, false, 0);
+    say(job.sendOnly ? '便簽已存檔，接著自動傳送…' : `填入中：${job.label}（${job.fileClass ? `檔號 ${job.fileClass}/${job.caseNo}、` : ''}${job.level}）${job.autoSend ? '，填好後自動傳送' : ''}…`, false, 0);
     window.postMessage({ type: 'GW_SIGN_FILL', job }, '*');
   }
   // 針對不同卡關點給各校組長聽得懂的「原因＋下一步怎麼做」指引與快速救援按鈕
@@ -966,6 +966,7 @@
   }
   window.addEventListener('message', (ev) => {
     if (ev.source !== window || !ev.data || ev.data.type !== 'GW_SIGN_DONE') return;
+    const wantedSend = signSending;
     running = false;
     signSending = false;
     clickAllowed = false;
@@ -977,7 +978,12 @@
       return;
     }
     const stoppedAt = ev.data.steps.includes('內容') ? '傳送' : ['便簽', '檔號', '決行層級', '內容', '會辦單位'][ev.data.steps.length] || '';
-    const msg = ev.data.ok
+    const noFileNo = ev.data.steps.includes('檔號未填');
+    const ownFileNo = !noFileNo && !ev.data.steps.includes('檔號未更動'); // 檔號是照老師的設定填的
+    const filled = ev.data.steps.filter((x) => !/^(便簽|傳送|檔號未填|檔號未更動)$/.test(x)).join('、');
+    const msg = ev.data.ok && !ownFileNo && !ev.data.steps.includes('傳送')
+      ? `✓ 已填好便簽：${filled}。${noFileNo ? `檔號還沒填${wantedSend ? '，所以沒有自動傳送' : ''}，請按左側「檔號」選好，` : '檔號沒有更動，請檢查後'}再自己按「儲存」與「傳送」。`
+      : ev.data.ok
       ? ev.data.steps.includes('傳送')
         ? `✓ 已填好便簽並送出（${ev.data.msg}）。`
         : (ev.data.steps.includes('會辦單位')
@@ -999,14 +1005,17 @@
     const sent = !!(ev.data.ok && ev.data.steps.includes('傳送'));
     if (ev.data.ok) {
       justFilledSelf = true;
-      bumpStat('sign');
-      firstSignGuardActive = false;
-      try {
-        chrome.storage.local.get('gwSignSuccessCount').then((r) => {
-          const n = (Number(r && r.gwSignSuccessCount) || 0) + 1;
-          chrome.storage.local.set({ gwSignSuccessCount: n }).catch(() => {});
-        }).catch(() => {});
-      } catch (e) { /* ignore */ }
+      // 沒用到老師設定的檔號，就不能證明檔號是對的：不算進「第一份簽辦成功」，新手試跑保護要留著
+      if (ownFileNo) {
+        bumpStat('sign');
+        firstSignGuardActive = false;
+        try {
+          chrome.storage.local.get('gwSignSuccessCount').then((r) => {
+            const n = (Number(r && r.gwSignSuccessCount) || 0) + 1;
+            chrome.storage.local.set({ gwSignSuccessCount: n }).catch(() => {});
+          }).catch(() => {});
+        } catch (e) { /* ignore */ }
+      }
     }
     try { chrome.storage.local.set({ lastSign: { docNo: jobDocNo || pageDocNo(), ok: !!ev.data.ok, sent, msg, ts: Date.now() } }); } catch (e) { /* ignore */ }
     if (sent) closeEditorSoon();

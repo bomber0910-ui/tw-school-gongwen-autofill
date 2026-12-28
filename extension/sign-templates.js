@@ -228,7 +228,11 @@
     if (cfg && typeof cfg.allowDecisionSend === 'boolean') root.GW_ALLOW_DECISION_SEND = cfg.allowDecisionSend;
     if (cfg) root.GW_REVIEW_TEMPLATES = normReviewTemplates(cfg.reviewTemplates);
     const ok = !!(cfg && Array.isArray(cfg.templates) && cfg.templates.length && Array.isArray(cfg.classes) && cfg.classes.length);
-    if (!ok) return;
+    if (!ok) {
+      // 只收受會公文的老師可以只存會辦意見、不填檔號；原本有填、後來刪光的，也不能繼續用舊檔號
+      if (cfg && Array.isArray(cfg.classes) && !cfg.classes.length) { classes.length = 0; root.GW_CONFIGURED = false; }
+      return;
+    }
     root.GW_PROFILE = { office: cfg.office || '', title: cfg.title || '' };
     templates.splice(0, templates.length, ...cfg.templates.map((t) => normTemplate(t)).filter((t) => t.label && t.text));
     classes.splice(0, classes.length, ...cfg.classes.map((c) => ({

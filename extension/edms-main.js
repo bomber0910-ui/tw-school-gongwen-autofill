@@ -696,7 +696,7 @@
     const yes = window.confirm('這份公文的便簽已經寫了內容：\n「' + (old.length > 60 ? old.slice(0, 60) + '…' : old) + '」\n\n確定要用範本「' + (job.label || '範本') + '」換掉嗎？'
       + (job.autoSend ? '\n換掉後會接著自動傳送' : '') + '\n\n按「取消」會保留原本的內容，也不會送出');
     if (yes) return old;
-    throw Object.assign(new Error('已取消：便簽原本的內容沒有改動，也沒有送出' + (steps.includes('檔號') ? '（檔號和決行層級已經換成範本的設定，請核對）' : '')), { gwCancelled: true });
+    throw Object.assign(new Error('已取消：便簽原本的內容沒有改動，也沒有送出' + (steps.includes('決行層級') ? `（${steps.includes('檔號') ? '檔號和' : ''}決行層級已經換成範本的設定，請核對）` : '')), { gwCancelled: true });
   }
 
   // 4. 內容：便簽的「不分段有項次」段落
@@ -1113,7 +1113,7 @@
       await sleep(600);
       await waitFor(() => !inPostBack(window), 8000);
       if (retried || !job || !job.fileClass) {
-        throw new Error(where + '時系統說「' + text + '」：請自己按「檔號」點一下分類號 ' + ((job && job.fileClass) || '') + '，按確定後再按「儲存」「傳送」');
+        throw new Error(where + '時系統說「' + text + '」：請自己按「檔號」點一下分類號 ' + ((job && job.fileClass) || '（選貴校已立案的）') + '，按確定後再按「儲存」「傳送」');
       }
       retried = true;
       await setFileNo(job.fileClass, curCaseNo, true);
@@ -1223,11 +1223,13 @@
         steps.push('便簽', '檔號', '決行層級', '內容'); // 頁面存檔後重新載入，接著只做傳送
       } else {
         await ensureSign(); steps.push('便簽');
-        if (!job.fileClass) throw needFix('還沒設定檔號：請到擴充功能「我的設定」填寫', 'cls');
+        // 會辦／核稿只填意見，沒設定常用檔號也能用（不去動檔號）；主辦簽辦一定要有
+        if (!job.fileClass && !job.review) throw needFix('還沒設定檔號：請到擴充功能「我的設定」填寫', 'cls');
         // 先問再動手：按「取消」時連檔號、決行層級都不會被改到
         await waitFor(() => signParas().length, 5000);
         const approved = confirmOverwrite(job, '', steps);
-        await setFileNo(job.fileClass, job.caseNo || '01'); steps.push('檔號');
+        if (job.fileClass) { await setFileNo(job.fileClass, job.caseNo || '01'); steps.push('檔號'); }
+        else steps.push(keepYear() ? '檔號未更動' : '檔號未填');
         await setLevel(job.level || '第二層決行'); steps.push('決行層級');
         confirmOverwrite(job, approved, steps); // 草稿比較晚載入，或這段時間老師又打了字
         await setContent(fillPlaceholders(job.text || '')); steps.push('內容');
@@ -1236,7 +1238,8 @@
           : (job.coUnit ? [{ unit: job.coUnit, parent: job.coUnitParent || '' }] : []);
         if (coList.length) { await setCoUnits(coList); steps.push('會辦單位'); }
       }
-      if (job.autoSend) {
+      // 沒有檔號時公文系統不讓存檔（406），停在填好就好，不去撞
+      if (job.autoSend && !steps.includes('檔號未填')) {
         await sleep(800);
         const to = await sendSign(job); steps.push('傳送');
         reply(true, to);
