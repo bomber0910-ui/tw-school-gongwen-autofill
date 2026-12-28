@@ -846,7 +846,7 @@
         } else {
           if (state) state.filledOk = true;
           ui.drawer.classList.remove('open');
-          toast(`已填好：${rep.publisher ? '發布者、' : ''}標題、內文${rep.category ? '、分類「' + nssCategory + '」' : ''}、${rep.attachments.done.length} 個附檔${rep.disable ? '、下架日期' : ''}。` +
+          toast(`已填好：${rep.publisher ? '發布者、' : ''}標題、內文${rep.category ? '、' + NSS.categoryNote(nssCategory, rep.category) : ''}、${rep.attachments.done.length} 個附檔${rep.disable ? '、下架日期' : ''}。` +
             '\n請檢查一下，沒問題就按下方「發布」（小幫手不會自動發布）。');
         }
         return;

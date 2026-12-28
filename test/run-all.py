@@ -60,6 +60,7 @@ BROWSER = [
     [PY, 'test/edms-fab-guide.py'],
     [PY, 'test/edms-overwrite-chromium.py'],
     [PY, 'test/diag-copy-chromium.py'],
+    [PY, 'test/nss-category-chromium.py'],
     [PY, 'test/ux-v48-chromium.py'],
     [PY, 'test/simulator-ux-chromium.py'],
     [PY, 'test/site-rwd-sw-chromium.py'],
