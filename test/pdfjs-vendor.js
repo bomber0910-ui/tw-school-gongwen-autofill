@@ -14,17 +14,17 @@ const EXT = path.join(ROOT, 'extension');
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 const expectedVer = String((pkg.devDependencies && pkg.devDependencies['pdfjs-dist']) || '').replace(/^[^\d]*/, '');
 
-// 產生一份最小合法 PDF（單頁、含 Helvetica 純文字與一筆外部連結註解），純程式合成不含任何個資
-function makeMinimalPdf(text, url) {
+// 產生一份最小合法 PDF（單頁、含 Helvetica 純文字與外部連結註解），純程式合成不含任何個資
+function makeMinimalPdf(text, ...urls) {
   const esc = (s) => String(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)');
   const stream = `BT /F1 12 Tf 72 720 Td (${esc(text)}) Tj ET\n`;
   const objs = [
     '1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n',
     '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n',
-    '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R /Annots [6 0 R] >>\nendobj\n',
+    `3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R /Annots [${urls.map((u, i) => `${6 + i} 0 R`).join(' ')}] >>\nendobj\n`,
     '4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n',
     `5 0 obj\n<< /Length ${Buffer.byteLength(stream, 'ascii')} >>\nstream\n${stream}endstream\nendobj\n`,
-    `6 0 obj\n<< /Type /Annot /Subtype /Link /Rect [72 700 260 720] /A << /S /URI /URI (${esc(url)}) >> >>\nendobj\n`,
+    ...urls.map((u, i) => `${6 + i} 0 obj\n<< /Type /Annot /Subtype /Link /Rect [72 ${700 - 40 * i} 260 ${720 - 40 * i}] /A << /S /URI /URI (${esc(u)}) >> >>\nendobj\n`),
   ];
   let body = '%PDF-1.4\n';
   const offsets = [0];
@@ -81,6 +81,14 @@ function check(name, cond, detail) {
   const urls = parsed.pages.flatMap((p) => p.links.map((l) => l.url));
   check('readPdf 正確抽出頁數與文字', parsed.numPages === 1 && fullText.includes('1150001234'), fullText);
   check('readPdf 正確抽出 PDF 連結註解', urls.includes('https://example.edu.tw/register'), urls.join(', '));
+
+  // 公文本文裡的寄信、電話連結不能變成校網公告的「相關連結」
+  const contact = await ctx.GongwenParser.readPdf(ctx.pdfjsLib, makeMinimalPdf('Contact', 'mailto:demo@school.example', 'tel:030000000', 'http://example.org/a', 'https://example.edu.tw/register'));
+  const contactUrls = contact.pages.flatMap((p) => p.links.map((l) => l.url));
+  check('readPdf 只收網頁連結，不收寄信與電話連結', contactUrls.join('|') === 'http://example.org/a|https://example.edu.tw/register', contactUrls.join(', '));
+  const html = ctx.GongwenParser.buildHtml({ subject: '測試', sectionOrder: ['說明'], paragraphs: { 說明: [] }, links: [] },
+    { links: [{ url: 'mailto:demo@school.example', label: '' }, { url: 'https://example.edu.tw/register', label: '報名表單' }] });
+  check('buildHtml 不把寄信連結放進公告', !/mailto:|demo@/.test(html) && html.includes('https://example.edu.tw/register'));
 
   // 3. 檢查 Node ESM 版本（供測試腳本使用）也能讀出相同結果
   const nodePdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
