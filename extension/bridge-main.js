@@ -9,17 +9,18 @@
     const { html, disableTime } = e.data;
     const done = (ok, msg) => window.postMessage({ type: 'GONGWEN_FILL_DONE', ok, msg }, location.origin);
     try {
-      const dt = document.getElementById('floatingDisableTime');
+      const dt = document.getElementById('floatingDisableTime') || document.getElementById('end_day');
       if (dt && disableTime) {
         if (dt._flatpickr) dt._flatpickr.setDate(disableTime, true);
         dt.value = disableTime;
         dt.dispatchEvent(new Event('change', { bubbles: true }));
       }
-      const ed = window.CKEDITOR && window.CKEDITOR.instances && window.CKEDITOR.instances.editor_content;
+      const inst = window.CKEDITOR && window.CKEDITOR.instances;
+      const ed = inst && (inst.editor_content || inst.editor_news_content);
       if (ed) {
         ed.setData(html, { callback: () => { ed.updateElement(); done(true); } });
       } else {
-        const ta = document.getElementById('editor_content');
+        const ta = document.getElementById('editor_content') || document.getElementById('editor_news_content');
         if (!ta) return done(false, '找不到公告內容編輯器');
         ta.value = html;
         done(true);
@@ -31,8 +32,10 @@
 
   window.addEventListener('message', (e) => {
     if (e.source !== window || !e.data || e.data.type !== 'GONGWEN_QUERY') return;
-    const ed = window.CKEDITOR && window.CKEDITOR.instances && window.CKEDITOR.instances.editor_content;
-    const text = ed ? ed.document && ed.document.getBody().getText() : (document.getElementById('editor_content') || {}).value;
+    const inst = window.CKEDITOR && window.CKEDITOR.instances;
+    const ed = inst && (inst.editor_content || inst.editor_news_content);
+    const ta = document.getElementById('editor_content') || document.getElementById('editor_news_content');
+    const text = ed ? ed.document && ed.document.getBody().getText() : (ta || {}).value;
     window.postMessage({ type: 'GONGWEN_QUERY_RESULT', contentLength: String(text || '').trim().length }, location.origin);
   });
 

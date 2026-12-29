@@ -1,5 +1,5 @@
 /*
- * 文書編輯（edms.tycg.gov.tw/DocEditorHome）：
+ * 文書編輯（edms.hl.gov.tw/DocEditorHome）：
  *   - 從公文系統清單按「✍ 簽辦」選好範本後，編輯器打開時自動填入便簽
  *   - 左下角也有「✍ 簽辦範本」小面板，可直接在編輯器裡套用
  * 只填入，不按儲存、不按傳送；由使用者檢查後自己按。
@@ -629,7 +629,7 @@
       <div class="email-b">
         <div style="font-size:12.5px;color:#0f766e;margin-bottom:6px;">${draft.speedPrefix ? '<b>' + esc(draft.speedPrefix) + '</b> ' : ''}已從目前編輯畫面整理好主旨與說明（若需夾帶完整附件 PDF，也可回公文清單點「✉ 轉寄」）。</div>
         ${draft.skipped && draft.skipped.length ? `<div style="font-size:12px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:4px 8px;margin-bottom:8px;">已略過干擾檔：${esc(draft.skipped.join('、'))}</div>` : ''}
-        <label><b>收件人（選填，可點群組帶入）</b><input type="text" class="em-to" placeholder="例：a@school.tyc.edu.tw, b@school.tyc.edu.tw"></label>
+        <label><b>收件人（選填，可點群組帶入）</b><input type="text" class="em-to" placeholder="例：a@llps.hlc.edu.tw, b@llps.hlc.edu.tw"></label>
         ${groups.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 8px;">${groups.map((g, gi) => `<button type="button" class="em-btn em-grp" data-gi="${gi}" style="border-color:#0f766e;color:#0f766e;background:#f0fdfa;padding:2px 9px;border-radius:999px;font-size:12px;">＋ ${esc(g.name)}</button>`).join('')}</div>` : ''}
         <label><b>信件主旨</b><input type="text" class="em-subj" value="${esc(draft.subject)}"></label>
         <b>信件內文預覽</b>
@@ -948,7 +948,7 @@
       return '\n👉 怎麼解決：請直接把這個文書編輯視窗關掉，回到公文清單頁按 F5 重新整理後再點開這份公文即可';
     }
     if (/編輯畫面整個空白|畫面整個空白/.test(m)) {
-      return '\n👉 怎麼處理（不是外掛故障，公文也不會不見）：1. 先點畫面最右側直排「文稿總管」或最左側「主辦公文／草稿」看能不能把這份公文點出來　2. 若都空白，請關掉此視窗回公文清單按 F5，點文號左邊小圖示手動重開並看「簽核流程」　3. 若手動重開仍全白，代表公文系統後端暫存草稿卡住，報這份文號給桃園公文系統客服重建即可';
+      return '\n👉 怎麼處理（不是外掛故障，公文也不會不見）：1. 先點畫面最右側直排「文稿總管」或最左側「主辦公文／草稿」看能不能把這份公文點出來　2. 若都空白，請關掉此視窗回公文清單按 F5，點文號左邊小圖示手動重開並看「簽核流程」　3. 若手動重開仍全白，代表公文系統後端暫存草稿卡住，報這份文號給花蓮公文系統客服重建即可';
     }
     if (/便簽沒有開出來|找不到右下角的「簽」/.test(m)) {
       return '\n👉 怎麼確認：1. 確認這份在「主辦公文」分頁（受會／決行公文不走簽辦）　2. 可先手動點一下右下角「簽」或按「切換到簽辦面板」再試一次';

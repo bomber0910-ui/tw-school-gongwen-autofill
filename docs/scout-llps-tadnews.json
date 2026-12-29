@@ -1,0 +1,26 @@
+{
+  "tool": "hualien-od-helper-dom-scout-redacted",
+  "schemaVersion": 1,
+  "capturedAt": "2026-12-29",
+  "label": "llps-tadnews-post",
+  "page": {
+    "url": {
+      "origin": "https://www.llps.hlc.edu.tw",
+      "pathname": "/modules/tadnews/post.php",
+      "queryKeys": []
+    },
+    "editors": ["CKEditor", "file-input"],
+    "form": { "id": "myForm", "name": "myForm", "method": "post", "fieldCount": 41 },
+    "keySelectors": {
+      "title": "#news_title_input (input[name='news_title'])",
+      "category": "#news_ncsn (select[name='ncsn'])",
+      "contentTextarea": "#editor_news_content (textarea[name='news_content'])",
+      "startDay": "#start_day (input[name='start_day'])",
+      "endDay": "#end_day (input[name='end_day'])",
+      "alwaysTop": "#always_top",
+      "alwaysTopDate": "#always_top_date",
+      "attachments": "#upform (input[type='file'][name='upfile[]'])",
+      "enableRadio": "#enable1 / #enable0"
+    }
+  }
+}

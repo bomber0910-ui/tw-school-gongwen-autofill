@@ -21,15 +21,15 @@
     },
   ];
   root.GW_EDITION = {
-    id: 'general',
-    label: '桃園各校通用版',
-    convertHost: 'tw.edu.smes.gw_convert', // Word／Excel 轉 PDF 本機元件名稱（未安裝時自動降級提示）
-    defaultCreateUrl: '', // 通用公版不預設特定學校，由各校貼上自家首頁網址或自動記憶
+    id: 'hualien-pilot',
+    label: '花蓮封閉測試版（林榮／豐裡）',
+    convertHost: 'tw.edu.hualien.gw_convert', // Word／Excel 轉 PDF 本機元件名稱（未安裝時自動降級提示）
+    defaultCreateUrl: '', // 雙校版不寫死單校，由各校填入自家校網公告頁網址
     openOptionsOnInstall: true, // 第一次安裝自動打開「我的設定」與導覽教學
     suggested: TEMPLATES, // 設定頁「加入建議範本」用
     // 去識別化「資訊組長公版範例」，可在設定頁一鍵套用切換
     chiefPreset: {
-      office: '教務處',
+      office: '教導處',
       title: '資訊組長',
       classes: [
         { cls: '019', name: '綜合業務', caseNo: '01' },

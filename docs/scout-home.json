@@ -1,0 +1,41 @@
+{
+    "tool": "hualien-od-helper-dom-scout-redacted",
+    "schemaVersion": 1,
+    "capturedAt": "2026-12-29",
+    "label": "odis-home-splitter",
+    "page": {
+        "framePath": "top",
+        "url": {
+            "origin": "https://odis.hl.gov.tw",
+            "pathname": "/HOME/Home_Splitter.aspx",
+            "queryKeys": []
+        },
+        "editors": [],
+        "hasPasswordInput": false,
+        "forms": [
+            {
+                "id": "form1",
+                "name": "form1",
+                "method": "post",
+                "action": {
+                    "origin": "https://odis.hl.gov.tw",
+                    "pathname": "/HOME/Home_Splitter.aspx",
+                    "queryKeys": []
+                },
+                "fieldCount": 20
+            }
+        ],
+        "frames": [
+            { "name": "Popup_Page", "pathname": "/HOME/Home_Loading.aspx" },
+            { "name": "head", "pathname": "/HOME/HOME_TOP.aspx" },
+            { "name": "left", "pathname": "/HOME/HOME_LEFT.aspx", "queryKeys": ["iSYS_PRG"] },
+            { "name": "main", "pathname": "/HOME/SYS_MAIN.aspx" }
+        ],
+        "keySignals": [
+            "MenuChild1_argEDMS_Parameter",
+            "MENU2_argEDMS_Parameter",
+            "PAGE_HEAD1_ddlPAGE_COUNT",
+            "PAGE_HEAD1_txtGRID_INFO"
+        ]
+    }
+}

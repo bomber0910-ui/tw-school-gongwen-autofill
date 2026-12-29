@@ -1,5 +1,5 @@
 /*
- * 公文整合資訊系統（odis.tycg.gov.tw）：在公文清單與「電子檔」視窗加上
+ * 公文整合資訊系統（odis.hl.gov.tw）：在公文清單與「電子檔」視窗加上
  *   📤 送校網：取得本文＋附件 → 自動開校網「新增公告」並帶入面板（同時可存一份到下載資料夾）
  *   📥 存檔：只把本文＋附件存到「下載／公文／年月／文號_主旨／」
  * 只做「讀取」：用的是公文系統本來的檢視頁與下載網址，不按簽收、歸檔、送出等任何會改變公文狀態的按鈕。
@@ -771,7 +771,7 @@
         <div style="font-size:13px;color:#0f766e;margin-bottom:6px;">${spdBadge}附件已於記憶體整理完成，不會自動塞滿下載資料夾（要夾檔時點下方「⬇ 存所選附件」）。</div>
         ${draft.skipped && draft.skipped.length ? `<div style="font-size:12.5px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:5px 8px;margin-bottom:8px;">已自動略過干擾檔：${esc(draft.skipped.join('、'))}</div>` : ''}
         <label style="font-weight:700;font-size:13px;">收件人（選填，可點群組一鍵帶入）</label>
-        <input type="text" class="gw-email-field" id="gw-em-to" placeholder="例：a@school.tyc.edu.tw, b@school.tyc.edu.tw">
+        <input type="text" class="gw-email-field" id="gw-em-to" placeholder="例：a@llps.hlc.edu.tw, b@llps.hlc.edu.tw">
         ${groups.length ? `<div class="gw-grp-chips">${groups.map((g, gi) => `<button type="button" class="gw-grp-chip" data-gi="${gi}">＋ ${esc(g.name)}</button>`).join('')}</div>` : ''}
         <label style="font-weight:700;font-size:13px;">信件主旨</label>
         <input type="text" class="gw-email-field" id="gw-em-subj" value="${esc(draft.subject)}">

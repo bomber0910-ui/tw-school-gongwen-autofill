@@ -43,7 +43,7 @@
     syncNssLifecycle();
     return;
   }
-  if (!document.getElementById('myForm') || !document.getElementById('content_title')) return;
+  if (!document.getElementById('myForm') || (!document.getElementById('content_title') && !document.getElementById('news_title_input'))) return;
   initPanel();
 
   function initPanel() {
@@ -166,7 +166,7 @@
         <small>或點這裡選檔（可一次多選）<br>公文本文：檔名結尾 _print.pdf｜附件：_ATTACH1、_ATTACH2…</small>
         <input type="file" id="file" multiple hidden>
       </div>
-      <div class="pro-tip">💡 <b>更快的做法：</b>在桃園市公文系統點每列文號底下的「<b>📤 送校網</b>」，不用手動下載 PDF，本文與附件會整包自動帶到這裡！</div>
+      <div class="pro-tip">💡 <b>更快的做法：</b>在花蓮縣公文系統點每列文號底下的「<b>📤 送校網</b>」，不用手動下載 PDF，本文與附件會整包自動帶到這裡！</div>
       <div class="status" id="status"></div>
       <div class="result" id="result">
         <div class="meta" id="meta"></div>
@@ -794,7 +794,7 @@
     const existing = IS_NSS ? NSS.editorTextLength(document) : await askEditorLength();
     const curTitle = IS_NSS
       ? ((NSS.findTitleInput(document) || {}).value || '').trim()
-      : ((document.getElementById('content_title') || form.title || {}).value || '').trim();
+      : ((document.getElementById('content_title') || document.getElementById('news_title_input') || form.title || {}).value || '').trim();
     if ((curTitle || existing > 0) &&
       !window.confirm('表單上已經有內容，要用公文內容覆蓋嗎？')) return;
 
@@ -851,10 +851,12 @@
         }
         return;
       }
-      // 標題
-      const t = document.getElementById('content_title');
-      t.value = title;
-      t.dispatchEvent(new Event('input', { bubbles: true }));
+      // 標題（相容桃園 XOOPS #content_title 與花蓮 TadNews #news_title_input）
+      const t = document.getElementById('content_title') || document.getElementById('news_title_input');
+      if (t) {
+        t.value = title;
+        t.dispatchEvent(new Event('input', { bubbles: true }));
+      }
       // 發布者（只有管理員的下拉選單才改寫；一般教師的 hidden uid 保留系統預設）
       if (uidSelect && ui.uid.value) {
         uidSelect.value = ui.uid.value;
@@ -866,8 +868,8 @@
         tg.el.checked = tg.text === ui.tag.value;
         tg.el.dispatchEvent(new Event('change', { bubbles: true }));
       }
-      // 附檔（用新檔名重新包裝）
-      const input = document.getElementById('content_files');
+      // 附檔（用新檔名重新包裝；相容桃園 #content_files 與花蓮 TadNews #upform）
+      const input = document.getElementById('content_files') || document.getElementById('upform');
       const dt = new DataTransfer();
       const used = new Set();
       for (const a of state.attachments.filter((x) => x.include)) {
@@ -884,8 +886,8 @@
         input.files = dt.files;
         input.dispatchEvent(new Event('change', { bubbles: true }));
       }
-      // 下架時間（文字欄位先填，日期選擇器交給 bridge）
-      const dis = document.getElementById('floatingDisableTime');
+      // 下架時間（文字欄位先填，日期選擇器交給 bridge；相容 #floatingDisableTime 與 TadNews #end_day）
+      const dis = document.getElementById('floatingDisableTime') || document.getElementById('end_day');
       if (dis) dis.value = ui.disable.value.trim();
       // 內文
       await fillEditor(currentHtml(), ui.disable.value.trim());

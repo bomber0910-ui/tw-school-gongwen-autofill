@@ -1,19 +1,22 @@
 {
   "manifest_version": 3,
-  "name": "公文自動填入小幫手（桃園市公文系統）",
-  "short_name": "公文自動填入",
-  "version": "1.9.97",
-  "description": "協助桃園市學校行政人員簡化公文簽辦、批次歸檔、無障礙校網公告與本機轉寄流程，完全在瀏覽器本機執行，不接外部 AI，也不讀取自然人憑證 PIN 碼。",
+  "name": "公文自動填入小幫手（花蓮封閉測試版）",
+  "short_name": "花蓮公文小幫手",
+  "version": "0.1.1",
+  "description": "花蓮縣校內封閉測試版（林榮國小／豐裡國小；非官方開源輔助工具）：協助簡化公文簽辦、歸檔核對、無障礙校網公告與本機轉寄，已移除 debugger 權限，不接外部 AI，不讀取自然人憑證 PIN 碼。",
   "permissions": [
     "storage",
     "downloads",
-    "debugger",
     "nativeMessaging"
   ],
   "host_permissions": [
-    "https://*.tyc.edu.tw/*",
-    "https://odis.tycg.gov.tw/*",
-    "https://edms.tycg.gov.tw/*"
+    "https://www.llps.hlc.edu.tw/*",
+    "https://www.flps.hlc.edu.tw/*",
+    "https://odis.hl.gov.tw/*",
+    "https://edms.hl.gov.tw/*"
+  ],
+  "optional_host_permissions": [
+    "https://*.hlc.edu.tw/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -37,10 +40,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://*.tyc.edu.tw/*modules/school/*"
-      ],
-      "include_globs": [
-        "*op=school_content_create*"
+        "https://www.llps.hlc.edu.tw/*modules/*",
+        "https://www.flps.hlc.edu.tw/*modules/*"
       ],
       "js": [
         "vendor/pdf.min.js",
@@ -54,10 +55,8 @@
     },
     {
       "matches": [
-        "https://*.tyc.edu.tw/*modules/school/*"
-      ],
-      "include_globs": [
-        "*op=school_content_create*"
+        "https://www.llps.hlc.edu.tw/*modules/*",
+        "https://www.flps.hlc.edu.tw/*modules/*"
       ],
       "js": [
         "bridge-main.js"
@@ -67,33 +66,8 @@
     },
     {
       "matches": [
-        "https://*.tyc.edu.tw/nss/*"
-      ],
-      "js": [
-        "vendor/pdf.min.js",
-        "vendor/pdf.worker.min.js",
-        "parser.js",
-        "edition.js",
-        "diag.js",
-        "nss.js",
-        "panel.js"
-      ],
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://*.tyc.edu.tw/nss/*"
-      ],
-      "js": [
-        "nss.js",
-        "bridge-main.js"
-      ],
-      "world": "MAIN",
-      "run_at": "document_idle"
-    },
-    {
-      "matches": [
-        "https://*.tyc.edu.tw/*modules/school/*"
+        "https://www.llps.hlc.edu.tw/*",
+        "https://www.flps.hlc.edu.tw/*"
       ],
       "js": [
         "school-news-fab.js"
@@ -102,8 +76,7 @@
     },
     {
       "matches": [
-        "https://odis.tycg.gov.tw/USER/*",
-        "https://odis.tycg.gov.tw/LIB/*"
+        "https://odis.hl.gov.tw/*"
       ],
       "js": [
         "edition.js",
@@ -116,7 +89,7 @@
     },
     {
       "matches": [
-        "https://edms.tycg.gov.tw/DocEditorHome*"
+        "https://edms.hl.gov.tw/DocEditorHome*"
       ],
       "js": [
         "edition.js",
@@ -128,7 +101,7 @@
     },
     {
       "matches": [
-        "https://edms.tycg.gov.tw/DocEditorHome*"
+        "https://edms.hl.gov.tw/DocEditorHome*"
       ],
       "js": [
         "edms-main.js"

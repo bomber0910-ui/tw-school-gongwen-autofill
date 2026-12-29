@@ -15,7 +15,7 @@ try { importScripts('parser.js'); } catch (e) { /* 沒載入就用原始主旨 *
 
 const DEFAULT_CREATE_URL = EDITION.defaultCreateUrl !== undefined
   ? EDITION.defaultCreateUrl
-  : 'https://www.smes.tyc.edu.tw/modules/school/index.php?op=school_content_create&department_id=2&page_id=2&type=news';
+  : 'https://www.llps.hlc.edu.tw/modules/tadnews/post.php';
 const DB_NAME = 'gongwen-handoff';
 const STORE = 'jobs';
 const MAX_AGE_MS = 30 * 60 * 1000; // 30 分鐘內沒取走就作廢
@@ -27,10 +27,12 @@ function normalizeCreateUrl(u) {
     const s = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw;
     const p = new URL(s);
     if (p.protocol !== 'https:' && p.protocol !== 'http:') return '';
-    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.tyc\.edu\.tw$/i.test(p.hostname)) return '';
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.hlc\.edu\.tw$/i.test(p.hostname)) return '';
     const tilde = p.pathname.match(/^\/(~[^/]+)/);
     const prefix = tilde ? '/' + tilde[1] : '';
     const t = (p.searchParams.get('type') || '').toLowerCase();
+    // 花蓮縣 XOOPS TadNews 校網：新增公告頁網址原樣保留
+    if (/\/modules\/tadnews\/post\.php/i.test(p.pathname)) return `https://${p.host}${p.pathname}${p.search}`;
     // NSS（New SiteServer）校網：公告頁網址原樣保留（例如 /nss/s/main/p/staff1），支援公文系統「📤 送校網」直接開啟
     if (/\/nss\//i.test(p.pathname)) return `https://${p.host}${p.pathname}${p.search}`;
     if (/\/modules\/school\//i.test(p.pathname) && /op=school_content_create/i.test(p.search)) {
@@ -61,6 +63,8 @@ function getDeptId(u) {
 function hasFullNewsParams(u) {
   try {
     const p = new URL(u);
+    // 花蓮縣 XOOPS TadNews 新增公告頁本身即為完整入口
+    if (/\/modules\/tadnews\/post\.php/i.test(p.pathname)) return true;
     // NSS 校網網址本身即為完整入口，直接放行，絕不改寫成 XOOPS 的 /modules/school/index.php
     if (/\/nss\//i.test(p.pathname)) return true;
     const t = (p.searchParams.get('type') || '').toLowerCase();
@@ -403,7 +407,7 @@ async function handleHandoff(msg) {
     if (!targetUrl) {
       await chrome.storage.local.set({ needCreateUrlHint: Date.now() }).catch(() => {});
       chrome.runtime.openOptionsPage();
-      throw new Error('尚未設定貴校校網網址：已開啟「⚙ 我的設定」並定位到校網網址欄位，請貼上貴校首頁網址（如 https://www.smes.tyc.edu.tw；NSS 校網請貼處室公告頁）並存檔後再試');
+      throw new Error('尚未設定貴校校網網址：已開啟「⚙ 我的設定」並定位到校網網址欄位，請貼上貴校首頁網址（如 https://www.llps.hlc.edu.tw）並存檔後再試');
     }
     targetUrl = await ensureFullNewsCreateUrl(targetUrl, cfg.gwConfig && cfg.gwConfig.office);
     if (!targetUrl) {
@@ -441,36 +445,19 @@ async function handleTake() {
   return { ok: true, files: rec.files, meta: rec.meta };
 }
 
-// 決行公文「🗄 歸檔」最後的「確定」：公文系統按下後要開 localhost:61161 的簽章小視窗讀憑證卡，
-// 程式用 .click() 代按沒有「真人點擊」身分，簽章會失敗（P11 錯誤）。改用 chrome.debugger
-// 在公文製作視窗送一次真的滑鼠點擊，點完立刻解除。只接受公文製作頁（edms）發來的請求。
-async function trustedClick(msg, sender) {
-  const tabId = sender && sender.tab && sender.tab.id;
-  if (!tabId || !/^https:\/\/edms\.tycg\.gov\.tw\/DocEditorHome/i.test(sender.url || sender.tab.url || '')) {
-    return { ok: false, error: '只能在公文製作視窗使用' };
-  }
-  const x = Number(msg.x), y = Number(msg.y);
-  if (!Number.isFinite(x) || !Number.isFinite(y)) return { ok: false, error: '按鈕位置不明' };
-  const target = { tabId };
-  await chrome.debugger.attach(target, '1.3');
-  try {
-    const send = (type, extra) => chrome.debugger.sendCommand(target, 'Input.dispatchMouseEvent',
-      Object.assign({ type, x, y, button: 'left', clickCount: 1 }, extra || {}));
-    await send('mouseMoved', { button: 'none', clickCount: 0 });
-    await send('mousePressed');
-    await new Promise((r) => setTimeout(r, 60));
-    await send('mouseReleased');
-    await new Promise((r) => setTimeout(r, 400));
-  } finally {
-    try { await chrome.debugger.detach(target); } catch (e) { /* 已解除 */ }
-  }
-  return { ok: true };
+// 花蓮林榮封閉測試版已移除 chrome.debugger 權限，全部採純 DOM 填表＋人工最後點擊確認。
+async function trustedClick() {
+  return {
+    ok: false,
+    manualClickRequired: true,
+    error: '花蓮林榮封閉測試版已移除 debugger 權限，請由人工親自點擊「確定」',
+  };
 }
 
 // Word／Excel／PowerPoint 附件轉 PDF：交給本機轉檔元件（native/gw-convert-host，呼叫 LibreOffice）。
 // 元件傳回的訊息每則上限 1 MB，所以 PDF 會分段（chunk）送回再接起來。
 // 轉檔元件名稱由 edition.js 決定：兩版名稱不同，裝在同一台電腦也不會互相蓋掉
-const CONVERT_HOST = EDITION.convertHost || 'tw.edu.smes.gw_convert';
+const CONVERT_HOST = EDITION.convertHost || 'tw.edu.llps.gw_convert';
 function convertOffice(msg) {
   return new Promise((resolve) => {
     let port;
@@ -505,13 +492,13 @@ function convertOffice(msg) {
 // 自動送出成功後關掉公文製作視窗：只關發出請求的那個公文製作分頁／視窗
 async function closeEditor(sender) {
   const tab = sender && sender.tab;
-  if (!tab || !/^https:\/\/edms\.tycg\.gov\.tw\/DocEditorHome/i.test(sender.url || tab.url || '')) return { ok: false };
+  if (!tab || !/^https:\/\/edms\.hl\.gov\.tw\/DocEditorHome/i.test(sender.url || tab.url || '')) return { ok: false };
   await chrome.tabs.remove(tab.id);
   return { ok: true };
 }
 
 // ---------- 我的設定：第一次安裝自動打開；按「立即套用更新」重啟後自動開啟公文系統分頁 ----------
-const ODIS_URL = 'https://odis.tycg.gov.tw/';
+const ODIS_URL = 'https://odis.hl.gov.tw/';
 async function handleInstalled(d) {
   if (d && d.reason === 'install' && EDITION.openOptionsOnInstall) {
     chrome.runtime.openOptionsPage();
@@ -574,7 +561,7 @@ async function openSchoolCreate(msg) {
   const cfg = await chrome.storage.local.get(['createUrl', 'gwConfig', 'officeChecked']);
   await forgetWrongOffice(cfg, office || (cfg.gwConfig && cfg.gwConfig.office));
   let url = normalizeCreateUrl(raw) || resolveCreateUrl(cfg, DEFAULT_CREATE_URL);
-  if (!url) return { ok: false, error: '請先在上方輸入貴校首頁網址（例如 https://www.smes.tyc.edu.tw）' };
+  if (!url) return { ok: false, error: '請先在上方輸入貴校首頁網址（例如 https://www.llps.hlc.edu.tw）' };
   url = await ensureFullNewsCreateUrl(url, office || (cfg.gwConfig && cfg.gwConfig.office));
   if (!url) return { ok: false, needPage: true, error: NSS_PAGE_NEEDED };
   await chrome.tabs.create({ url });
@@ -731,7 +718,7 @@ function probeConvertHost() {
 // 歸檔送出追蹤：公文系統有時會在按「確定」歸檔成功後直接關閉視窗或轉跳空白首頁，來不及回報 GW_ARCHIVE_DONE。
 // 由背景常駐紀錄「哪個分頁已按下核對過的歸檔確定」，若該分頁隨後關閉或離開，標記 closed 供批次清單搭配實況核對續送。
 function isEdmsSender(sender) {
-  return !!(sender && sender.tab && /^https:\/\/edms\.tycg\.gov\.tw\/DocEditorHome/i.test(sender.url || sender.tab.url || ''));
+  return !!(sender && sender.tab && /^https:\/\/edms\.hl\.gov\.tw\/DocEditorHome/i.test(sender.url || sender.tab.url || ''));
 }
 async function markArchiveSubmitting(msg, sender) {
   if (!isEdmsSender(sender)) return { ok: false };
