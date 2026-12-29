@@ -595,7 +595,7 @@
     panel.classList.remove('open');
     fab.setAttribute('aria-expanded', 'false');
     say('正在整理目前公文的 Email 轉寄草稿…', false, 0);
-    window.postMessage({ type: 'GW_EXTRACT_EMAIL_INFO' }, '*');
+    window.postMessage({ type: 'GW_EXTRACT_EMAIL_INFO' }, location.origin);
     emailWaiter = setTimeout(() => { emailWaiter = null; say('⚠ 讀不到目前公文內容，請先確認公文已載入完成。', true, 6000); }, 4000);
   }
   function bumpStat(kind) {
@@ -629,7 +629,7 @@
       <div class="email-b">
         <div style="font-size:12.5px;color:#0f766e;margin-bottom:6px;">${draft.speedPrefix ? '<b>' + esc(draft.speedPrefix) + '</b> ' : ''}已從目前編輯畫面整理好主旨與說明（若需夾帶完整附件 PDF，也可回公文清單點「✉ 轉寄」）。</div>
         ${draft.skipped && draft.skipped.length ? `<div style="font-size:12px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:4px 8px;margin-bottom:8px;">已略過干擾檔：${esc(draft.skipped.join('、'))}</div>` : ''}
-        <label><b>收件人（選填，可點群組帶入）</b><input type="text" class="em-to" placeholder="例：a@llps.hlc.edu.tw, b@llps.hlc.edu.tw"></label>
+        <label><b>收件人（選填，可點群組帶入）</b><input type="text" class="em-to" placeholder="例：a@school.hlc.edu.tw, b@school.hlc.edu.tw"></label>
         ${groups.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 8px;">${groups.map((g, gi) => `<button type="button" class="em-btn em-grp" data-gi="${gi}" style="border-color:#0f766e;color:#0f766e;background:#f0fdfa;padding:2px 9px;border-radius:999px;font-size:12px;">＋ ${esc(g.name)}</button>`).join('')}</div>` : ''}
         <label><b>信件主旨</b><input type="text" class="em-subj" value="${esc(draft.subject)}"></label>
         <b>信件內文預覽</b>
@@ -867,7 +867,7 @@
     const name = String(ev.data.name || '').trim();
     const caseNo = String(ev.data.caseNo || '01').trim() || '01';
     if (!/^\d{1,6}$/.test(cls)) {
-      window.postMessage({ type: 'GW_GRAB_CLASS_DONE', ok: false, msg: `分類號「${cls}」格式不正確` }, '*');
+      window.postMessage({ type: 'GW_GRAB_CLASS_DONE', ok: false, msg: `分類號「${cls}」格式不正確` }, location.origin);
       return;
     }
     try {
@@ -899,11 +899,11 @@
       const label = `${cls}${name ? ' ' + name : ''}（案次 ${caseNo}）`;
       const msg = isUpdate ? `已更新「${label}」到我的設定！` : `已新增「${label}」到我的設定！`;
       say(`✓ ${msg}`, false, 6000);
-      window.postMessage({ type: 'GW_GRAB_CLASS_DONE', ok: true, msg }, '*');
+      window.postMessage({ type: 'GW_GRAB_CLASS_DONE', ok: true, msg }, location.origin);
     } catch (e) {
       const msg = '儲存失敗，請重新整理頁面再試';
       say(`⚠ ${msg}`, true, 6000);
-      window.postMessage({ type: 'GW_GRAB_CLASS_DONE', ok: false, msg }, '*');
+      window.postMessage({ type: 'GW_GRAB_CLASS_DONE', ok: false, msg }, location.origin);
     }
   });
 
@@ -930,7 +930,7 @@
     // 安全護欄：不再寫入重載後盲目自動補存的 pendingSendOnly（避免存檔異常重載時連撞公文系統後端）
     try { chrome.storage.local.remove('pendingSendOnly'); } catch (e) { /* ignore */ }
     say(job.sendOnly ? '便簽已存檔，接著自動傳送…' : `填入中：${job.label}（${job.review ? '便簽已有檔號就不更動' : `${job.fileClass ? `檔號 ${job.fileClass}/${job.caseNo}、` : ''}${job.level}`}）${job.autoSend ? '，填好後自動傳送' : ''}…`, false, 0);
-    window.postMessage({ type: 'GW_SIGN_FILL', job }, '*');
+    window.postMessage({ type: 'GW_SIGN_FILL', job }, location.origin);
   }
   // 針對不同卡關點給各校組長聽得懂的「原因＋下一步怎麼做」指引與快速救援按鈕
   function buildHelpHint(rawMsg, steps) {
@@ -1130,7 +1130,7 @@
     jobDocNo = docNo;
     say(`歸檔中${docNo ? '：' + docNo : ''}（存查歸檔 → 檔管人員）…`, false, 0);
     clickAllowed = true;
-    window.postMessage({ type: 'GW_ARCHIVE', docNo }, '*');
+    window.postMessage({ type: 'GW_ARCHIVE', docNo }, location.origin);
   }
   let archiveChecking = false;
   async function tryArchive() {
@@ -1180,18 +1180,7 @@
       try { chrome.runtime.sendMessage({ type: 'GW_ARCHIVE_EDITOR_LEFT', docNo }); } catch (e) { /* ignore */ }
     }
   });
-  // 頁面要求「真人點擊」確定：只在擴充功能自己啟動的歸檔工作進行中、且每次工作只准一次
-  window.addEventListener('message', async (ev) => {
-    if (ev.source !== window || !ev.data || ev.data.type !== 'GW_TRUSTED_CLICK') return;
-    let res;
-    if (!(archiving || signSending) || !clickAllowed) res = { ok: false, error: '不是擴充功能啟動的歸檔或傳送，不代按' };
-    else {
-      clickAllowed = false;
-      try { res = await chrome.runtime.sendMessage({ type: 'GW_TRUSTED_CLICK', x: ev.data.x, y: ev.data.y }); }
-      catch (e) { res = { ok: false, error: String(e && e.message || e) }; }
-    }
-    window.postMessage({ type: 'GW_TRUSTED_CLICK_RESULT', ok: !!(res && res.ok), error: res && res.error || '' }, '*');
-  });
+  // 花蓮版已移除 debugger 權限：不再轉發 GW_TRUSTED_CLICK，最終「確定」一律由人工點擊。
   window.addEventListener('message', (ev) => {
     if (ev.source !== window || !ev.data || ev.data.type !== 'GW_ARCHIVE_DONE') return;
     archiving = false;

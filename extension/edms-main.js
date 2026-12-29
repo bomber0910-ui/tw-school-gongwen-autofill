@@ -174,7 +174,7 @@
         return;
       }
       txt.textContent = `⏳ 正在儲存「${info.cls} ${info.name}（案次 ${info.caseNo}）」…`;
-      window.postMessage({ type: 'GW_GRAB_CLASS', ...info }, '*');
+      window.postMessage({ type: 'GW_GRAB_CLASS', ...info }, location.origin);
     });
     bar.append(txt, btn);
     d.body.insertBefore(bar, d.body.firstChild);
@@ -845,7 +845,7 @@
       pressedOk = true;
       if (!submittingNotified && menuText === '傳送歸檔') {
         submittingNotified = true;
-        window.postMessage({ type: 'GW_ARCHIVE_SUBMITTING' }, '*');
+        window.postMessage({ type: 'GW_ARCHIVE_SUBMITTING' }, location.origin);
       }
     };
     const closestEl = (t, sel) => {
@@ -858,7 +858,7 @@
         pressedOk = false;
         if (submittingNotified) {
           submittingNotified = false;
-          window.postMessage({ type: 'GW_ARCHIVE_CANCELLED' }, '*');
+          window.postMessage({ type: 'GW_ARCHIVE_CANCELLED' }, location.origin);
         }
       }
     }, true);
@@ -909,9 +909,9 @@
           d.head.appendChild(st);
           try { btn.focus(); } catch (e) { /* ignore */ }
         }
-        window.postMessage({ type: 'GW_ARCHIVE_ASK', msg: `已核對：${what}、PIN 已記住。自動按確定沒成功（${auto.error}），請按紅框的「確定」完成簽章送出。` }, '*');
+        window.postMessage({ type: 'GW_ARCHIVE_ASK', msg: `已核對：${what}。請確認後親自點擊紅框的「確定」完成簽章送出。` }, location.origin);
       } else {
-        window.postMessage({ type: 'GW_ARCHIVE_ASK', msg: `${note}已核對（${what}）並自動按下「確定」，憑證簽章送出中…` }, '*');
+        window.postMessage({ type: 'GW_ARCHIVE_ASK', msg: `${note}已核對（${what}）並自動按下「確定」，憑證簽章送出中…` }, location.origin);
       }
       // 同時偵測按下確定後公文系統跳出的錯誤提示窗（如 P11 讀卡失敗、憑證錯誤），並等到憑證簽章小窗、傳送框、PostBack 與本頁送出選單都真正結束才算完成
       let settledSince = 0;
@@ -940,14 +940,14 @@
     if (waitRes && waitRes.alert) {
       if (submittingNotified) {
         submittingNotified = false;
-        window.postMessage({ type: 'GW_ARCHIVE_CANCELLED' }, '*');
+        window.postMessage({ type: 'GW_ARCHIVE_CANCELLED' }, location.origin);
       }
       throw new Error('傳送時公文系統說「' + waitRes.alert + '」，已安全暫停');
     }
     if (waitRes && waitRes.stuck) {
       if (submittingNotified) {
         submittingNotified = false;
-        window.postMessage({ type: 'GW_ARCHIVE_CANCELLED' }, '*');
+        window.postMessage({ type: 'GW_ARCHIVE_CANCELLED' }, location.origin);
       }
       throw new Error('已按確定，但公文系統尚未完成「' + menuText + '」（請確認憑證簽章小窗是否已完成）');
     }
@@ -1210,20 +1210,9 @@
     if (!hit || !(hit === btn || btn.contains(hit))) return null;
     return { x, y };
   }
-  function trustedClickOk(f) {
-    const p = okPoint(f);
-    if (!p) return Promise.resolve({ ok: false, error: '確定按鈕被擋住或看不到' });
-    return new Promise((resolve) => {
-      const on = (ev) => {
-        if (ev.source !== window || !ev.data || ev.data.type !== 'GW_TRUSTED_CLICK_RESULT') return;
-        window.removeEventListener('message', on);
-        clearTimeout(t);
-        resolve({ ok: ev.data.ok, error: ev.data.error });
-      };
-      const t = setTimeout(() => { window.removeEventListener('message', on); resolve({ ok: false, error: '擴充功能沒有回應' }); }, 10000);
-      window.addEventListener('message', on);
-      window.postMessage({ type: 'GW_TRUSTED_CLICK', x: p.x, y: p.y }, '*');
-    });
+  // 花蓮版已移除 debugger 權限，最終「確定」一律改由人工親自點擊，絕不自動送出。
+  function trustedClickOk() {
+    return Promise.resolve({ ok: false, manualClickRequired: true, error: '請由人工親自點擊「確定」' });
   }
   let busy = false;
   window.addEventListener('message', async (ev) => {
@@ -1234,9 +1223,9 @@
       preflightGuard();
       await waitFor(() => hasTopMenuReady('傳送歸檔'), 10000, 200);
       await archive();
-      window.postMessage({ type: 'GW_ARCHIVE_DONE', ok: true, msg: '' }, '*');
+      window.postMessage({ type: 'GW_ARCHIVE_DONE', ok: true, msg: '' }, location.origin);
     } catch (err) {
-      window.postMessage({ type: 'GW_ARCHIVE_DONE', ok: false, msg: String(err && err.message || err) }, '*');
+      window.postMessage({ type: 'GW_ARCHIVE_DONE', ok: false, msg: String(err && err.message || err) }, location.origin);
     } finally {
       busy = false;
     }
@@ -1247,7 +1236,7 @@
     const job = ev.data.job || {};
     const steps = [];
     let keepNo = false; // 會辦時便簽已有檔號：檔號與決行層級都不更動
-    const reply = (ok, msg, fix, cancelled) => window.postMessage({ type: 'GW_SIGN_DONE', ok, msg, steps, fix, cancelled: !!cancelled }, '*');
+    const reply = (ok, msg, fix, cancelled) => window.postMessage({ type: 'GW_SIGN_DONE', ok, msg, steps, fix, cancelled: !!cancelled }, location.origin);
     try {
       preflightGuard();
       await waitFor(() => window.CKEDITOR && document.readyState === 'complete', 20000);
@@ -1336,7 +1325,7 @@
         }
       }
     }
-    window.postMessage({ type: 'GW_EMAIL_INFO_RESULT', info: { subject, agency, date, speed, bodyText, attachmentNames } }, '*');
+    window.postMessage({ type: 'GW_EMAIL_INFO_RESULT', info: { subject, agency, date, speed, bodyText, attachmentNames } }, location.origin);
   });
-  window.postMessage({ type: 'GW_SIGN_READY' }, '*');
+  window.postMessage({ type: 'GW_SIGN_READY' }, location.origin);
 })();

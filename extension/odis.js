@@ -771,7 +771,7 @@
         <div style="font-size:13px;color:#0f766e;margin-bottom:6px;">${spdBadge}附件已於記憶體整理完成，不會自動塞滿下載資料夾（要夾檔時點下方「⬇ 存所選附件」）。</div>
         ${draft.skipped && draft.skipped.length ? `<div style="font-size:12.5px;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:6px;padding:5px 8px;margin-bottom:8px;">已自動略過干擾檔：${esc(draft.skipped.join('、'))}</div>` : ''}
         <label style="font-weight:700;font-size:13px;">收件人（選填，可點群組一鍵帶入）</label>
-        <input type="text" class="gw-email-field" id="gw-em-to" placeholder="例：a@llps.hlc.edu.tw, b@llps.hlc.edu.tw">
+        <input type="text" class="gw-email-field" id="gw-em-to" placeholder="例：a@school.hlc.edu.tw, b@school.hlc.edu.tw">
         ${groups.length ? `<div class="gw-grp-chips">${groups.map((g, gi) => `<button type="button" class="gw-grp-chip" data-gi="${gi}">＋ ${esc(g.name)}</button>`).join('')}</div>` : ''}
         <label style="font-weight:700;font-size:13px;">信件主旨</label>
         <input type="text" class="gw-email-field" id="gw-em-subj" value="${esc(draft.subject)}">

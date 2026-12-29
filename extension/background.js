@@ -15,7 +15,7 @@ try { importScripts('parser.js'); } catch (e) { /* 沒載入就用原始主旨 *
 
 const DEFAULT_CREATE_URL = EDITION.defaultCreateUrl !== undefined
   ? EDITION.defaultCreateUrl
-  : 'https://www.llps.hlc.edu.tw/modules/tadnews/post.php';
+  : '';
 const DB_NAME = 'gongwen-handoff';
 const STORE = 'jobs';
 const MAX_AGE_MS = 30 * 60 * 1000; // 30 分鐘內沒取走就作廢
@@ -51,7 +51,7 @@ function normalizeCreateUrl(u) {
         return `https://${p.host}${p.pathname}?${qp.toString()}`;
       }
     }
-    return `https://${p.host}${prefix}/modules/school/index.php?op=school_content_create&type=news`;
+    return `https://${p.host}${prefix}/modules/tadnews/post.php`;
   } catch (e) { return ''; }
 }
 function getDeptId(u) {
@@ -282,6 +282,12 @@ async function ensureFullNewsCreateUrl(targetUrl, officeName) {
       chrome.storage.local.set({ createUrl: found }).catch(() => {});
       return found;
     }
+    // 花蓮縣學校優先使用 XOOPS TadNews（/modules/tadnews/post.php），避免誤導向桃園 /modules/school/ 404
+    const tadUrl = `${baseRoot}/modules/tadnews/post.php`;
+    if (/\.hlc\.edu\.tw$/i.test(p.hostname)) {
+      chrome.storage.local.set({ createUrl: tadUrl }).catch(() => {});
+      return tadUrl;
+    }
     // 連不上首頁或找不到老師的處室時不猜，改開「全部公告」頁讓老師選，由 school-news-fab.js 接續帶入
     return `${baseRoot}/modules/school/index.php?op=all_news`;
   } catch (e) {
@@ -407,7 +413,7 @@ async function handleHandoff(msg) {
     if (!targetUrl) {
       await chrome.storage.local.set({ needCreateUrlHint: Date.now() }).catch(() => {});
       chrome.runtime.openOptionsPage();
-      throw new Error('尚未設定貴校校網網址：已開啟「⚙ 我的設定」並定位到校網網址欄位，請貼上貴校首頁網址（如 https://www.llps.hlc.edu.tw）並存檔後再試');
+      throw new Error('尚未設定貴校校網網址：已開啟「⚙ 我的設定」並定位到校網網址欄位，請貼上貴校首頁或 TadNews 新增公告頁網址（如 https://貴校網址/modules/tadnews/post.php）並存檔後再試');
     }
     targetUrl = await ensureFullNewsCreateUrl(targetUrl, cfg.gwConfig && cfg.gwConfig.office);
     if (!targetUrl) {
@@ -457,7 +463,7 @@ async function trustedClick() {
 // Word／Excel／PowerPoint 附件轉 PDF：交給本機轉檔元件（native/gw-convert-host，呼叫 LibreOffice）。
 // 元件傳回的訊息每則上限 1 MB，所以 PDF 會分段（chunk）送回再接起來。
 // 轉檔元件名稱由 edition.js 決定：兩版名稱不同，裝在同一台電腦也不會互相蓋掉
-const CONVERT_HOST = EDITION.convertHost || 'tw.edu.llps.gw_convert';
+const CONVERT_HOST = EDITION.convertHost || 'tw.edu.hualien.gw_convert';
 function convertOffice(msg) {
   return new Promise((resolve) => {
     let port;
@@ -561,7 +567,7 @@ async function openSchoolCreate(msg) {
   const cfg = await chrome.storage.local.get(['createUrl', 'gwConfig', 'officeChecked']);
   await forgetWrongOffice(cfg, office || (cfg.gwConfig && cfg.gwConfig.office));
   let url = normalizeCreateUrl(raw) || resolveCreateUrl(cfg, DEFAULT_CREATE_URL);
-  if (!url) return { ok: false, error: '請先在上方輸入貴校首頁網址（例如 https://www.llps.hlc.edu.tw）' };
+  if (!url) return { ok: false, error: '請先在上方輸入貴校首頁或 TadNews 新增公告頁網址（例如 https://貴校網址/modules/tadnews/post.php）' };
   url = await ensureFullNewsCreateUrl(url, office || (cfg.gwConfig && cfg.gwConfig.office));
   if (!url) return { ok: false, needPage: true, error: NSS_PAGE_NEEDED };
   await chrome.tabs.create({ url });

@@ -155,6 +155,8 @@
       const tilde = p.pathname.match(/^\/(~[^/]+)/);
       const prefix = tilde ? '/' + tilde[1] : '';
       const t = (p.searchParams.get('type') || '').toLowerCase();
+      // 花蓮縣 XOOPS TadNews 校網：新增公告頁網址原樣保留
+      if (/\/modules\/tadnews\/post\.php/i.test(p.pathname)) return `https://${p.host}${p.pathname}${p.search}`;
       // NSS（New SiteServer）校網：公告頁網址原樣保留（例如 /nss/s/main/p/staff1）
       if (/\/nss\//i.test(p.pathname)) return `https://${p.host}${p.pathname}${p.search}`;
       if (/\/modules\/school\//i.test(p.pathname) && /op=school_content_create/i.test(p.search)) {
@@ -171,7 +173,7 @@
           return `https://${p.host}${p.pathname}?${qp.toString()}`;
         }
       }
-      return `https://${p.host}${prefix}/modules/school/index.php?op=school_content_create&type=news`;
+      return `https://${p.host}${prefix}/modules/tadnews/post.php`;
     } catch (e) { return null; }
   }
   // NSS 首頁（/nss、/nss/p/index、/nss/s/main/p/index）通常沒有「新增公告」，只提醒、不擋
@@ -194,11 +196,11 @@
         ? `已指定處室校網：${shortSchoolUrl(cur)}（處室編號 ${dept}，點下方「儲存並套用」生效，送校網將直接開啟此處室新增公告頁）`
         : `已指定校網：${shortSchoolUrl(cur)}（點下方「儲存並套用」生效，送校網時會依您的處室開啟新增公告頁）`;
     } else if (cur && !norm) {
-      h.textContent = '請輸入花蓮縣學校的 *.hlc.edu.tw 網址（例如 https://www.llps.hlc.edu.tw 或處室公告頁網址），或先留空。';
+      h.textContent = '請輸入花蓮縣學校的 *.hlc.edu.tw 網址（例如 https://school.hlc.edu.tw/modules/tadnews/post.php），或先留空。';
     } else if (fallback) {
       h.textContent = `目前留空，按「📤 送校網」會使用${autoCreateUrl ? '上次自動記住的校網' : '本版預設校網'}：${shortSchoolUrl(fallback)}`;
     } else {
-      h.textContent = 'XOOPS 校網貼首頁就好（如 https://www.llps.hlc.edu.tw）；其他校網可留空，不影響簽辦、存檔與歸檔。';
+      h.textContent = 'XOOPS TadNews 校網貼首頁或新增公告頁網址即可（如 https://貴校網址/modules/tadnews/post.php）；其他校網可留空，不影響簽辦、存檔與歸檔。';
     }
   }
 
@@ -511,7 +513,7 @@
     cfg.emailGroups.forEach((g, i) => {
       const nameIn = el('input', { type: 'text', value: g.name || '', placeholder: '群組名稱（如：學年主任）', 'aria-label': `第 ${i + 1} 個轉寄群組名稱`, oninput: (e) => { g.name = e.target.value; touch(); } });
       const toIn = el('input', {
-        type: 'text', value: g.to || '', placeholder: 'a@llps.hlc.edu.tw, b@llps.hlc.edu.tw',
+        type: 'text', value: g.to || '', placeholder: 'a@school.hlc.edu.tw, b@school.hlc.edu.tw',
         'aria-label': `第 ${i + 1} 個轉寄群組信箱`,
         oninput: (e) => { g.to = e.target.value; e.target.classList.remove('bad'); touch(); },
         onblur: (e) => {
@@ -814,7 +816,7 @@
     document.querySelectorAll('.bad').forEach((e) => e.classList.remove('bad'));
     const bad = (sel, msg) => { const e = typeof sel === 'string' ? $(sel) : sel; if (e) { e.classList.add('bad'); e.focus(); e.scrollIntoView({ block: 'center', behavior: 'smooth' }); } return msg; };
     if (!v.title) return bad('#title', '請填職稱（校網發布者會用它自動選你）');
-    if (v.createUrl && !normalizeCreateUrl(v.createUrl)) return bad('#create-url', '校網網址格式不對：請貼上花蓮縣學校網址（例如 https://www.llps.hlc.edu.tw）或「新增公告」完整網址，或先留空');
+    if (v.createUrl && !normalizeCreateUrl(v.createUrl)) return bad('#create-url', '校網網址格式不對：請貼上花蓮縣學校網址（例如 https://貴校網址/modules/tadnews/post.php），或先留空');
     const clsInputs = [...document.querySelectorAll('#cls-list .cls-row input:first-of-type')];
     const rvOn = !!(v.reviewTemplates && v.reviewTemplates.on);
     if (!v.classes.length && !rvOn) return bad(clsInputs[0] || '#add-cls', '請至少填一個檔號（只收受會公文、用不到檔號的話，打開下面的「我的會辦／核稿意見」就可以不填）');
@@ -984,7 +986,7 @@
   // ---------- 聚光燈跟隨式導覽教學（參考課程計畫審查） ----------
   const TOUR_DONE_KEY = 'gwTourDone';
   const TOUR_STEPS = [
-    { sel: '#sec-me', block: 'center', title: '1. 填寫處室、職稱與貴校網址', desc: '先選自己的處室與職稱（校網公告會自動選你當發布者），也能勾選公文清單要顯示哪些按鈕。花蓮縣 XOOPS 校網貼學校首頁網址（如 https://www.llps.hlc.edu.tw）即可！' },
+    { sel: '#sec-me', block: 'center', title: '1. 填寫處室、職稱與貴校網址', desc: '先選自己的處室與職稱（校網公告會自動選你當發布者），也能勾選公文清單要顯示哪些按鈕。花蓮縣 XOOPS TadNews 校網貼首頁或新增公告頁網址（如 https://貴校網址/modules/tadnews/post.php）即可！' },
     { sel: '#sec-cls', block: 'center', title: '2. 設定我的檔號與案次號（01 或 1）', desc: '填入自己處室常用的檔號（分類號）、名稱與案次號（花蓮各校可能是 01 或單數字 1，遇 306 未立案會停下來提醒您改，不會重複存檔）。也可在公文系統「檔號設定」直接點選「存進我的設定」；排第一個就是預設檔號。' },
     { sel: '#sec-tpl', block: 'start', title: '3. 客製我的擬辦範本與會辦對象', desc: '已內建常用範本可直接修改，公文清單與編輯頁會用純本機關鍵字幫你高亮推薦！有用到「出差研習」會辦時，記得把範例會辦對象改成貴校實際姓名。處室主任可以在下一區設定紫色「✍ 會辦」選單的意見。' },
     { sel: '#sec-io', block: 'center', title: '4. 組長／六處室主任一鍵範例與備份', desc: '已提供 5 位組長＋6 位處室主任一鍵範例，還能設定常用轉寄 Email 群組、匯出分享用設定檔（預設不含私人信箱名單）給同事匯入。' },
@@ -1385,13 +1387,13 @@
       if (raw && !normalizeCreateUrl(raw)) {
         $('#create-url').classList.add('bad');
         $('#create-url').focus();
-        setMsg('⚠ 校網網址格式不對：請貼上花蓮縣學校網址（例如 https://www.llps.hlc.edu.tw）', 'err');
+        setMsg('⚠ 校網網址格式不對：請貼上花蓮縣學校網址（例如 https://貴校網址/modules/tadnews/post.php）', 'err');
         return;
       }
       if (!raw && !autoCreateUrl && !ED.defaultCreateUrl) {
         $('#create-url').classList.add('bad');
         $('#create-url').focus();
-        setMsg('⚠ 請先在上方輸入貴校首頁網址（例如 https://www.llps.hlc.edu.tw），再按前往。', 'err');
+        setMsg('⚠ 請先在上方輸入貴校首頁或新增公告頁網址（例如 https://貴校網址/modules/tadnews/post.php），再按前往。', 'err');
         return;
       }
       const btn = $('#test-create-url');
