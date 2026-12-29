@@ -48,11 +48,21 @@
 
 ## 相關文件與偵察工具
 
-- [林榮國小封閉測試說明](../docs/linrong-pilot-guide.md)
-- [四條資安紅線自評表](../docs/security-checklist.md)
-- [第一波靜態驗收報告](../docs/qa-report.md)
+- [林榮國小封閉測試說明](./linrong-pilot-guide.md)
+- [四條資安紅線自評表](./security-checklist.md)
+- [第一波靜態驗收報告](./qa-report.md)
 - [去識別化 DOM 偵察腳本](../tools/dom-scout-redacted.js)（不含任何公文主旨、文號、姓名或輸入值）
-- 已收集之去識別化結構：[主畫面](../docs/scout-home.json)、[TadNews 公告頁](../docs/scout-llps-tadnews.json)
+- 已收集之去識別化結構：[主畫面](./scout-home.json)、[TadNews 公告頁](./scout-llps-tadnews.json)
+
+---
+
+## 正式發布前檢核（轉為「花蓮縣國中小通用版」）
+
+> **待辦提醒**：目前為林榮國小／豐裡國小封閉測試期；兩校測試確認無誤、回報阿凱老師加入全國開源地圖前，**必須先完成以下通用化調整**：
+> 1. **`manifest.json` 通用化**：將名稱改為「公文自動填入小幫手（花蓮縣學校版）」，移除測試校專屬名稱（林榮／豐裡），並將校網網域改為花蓮縣通用規則（`https://*.hlc.edu.tw/*` 採 `host_permissions` 或 `optional_host_permissions` 策略一次定案）。
+> 2. **說明與範例去單校化**：`edition.js`、`options.js`、`options.html`、`edms.js`、`odis.js` 內的範例信箱與網址改為通用佔位字（如 `a@school.hlc.edu.tw`、`https://貴校網址/modules/tadnews/post.php`）。
+> 3. **去識別化複查**：確認無任何個人信箱、校內轉寄名單、真實檔號或含個資截圖。
+> 4. **發布正式 Release**：打包通用版 `.zip` 上架 GitHub Releases，再回報 [上游專案](https://github.com/cagoooo/tw-school-gongwen-autofill)。
 
 ---
 
