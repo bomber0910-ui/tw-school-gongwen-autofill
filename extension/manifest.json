@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "公文自動填入小幫手（花蓮封閉測試版）",
   "short_name": "花蓮公文小幫手",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "花蓮縣校內封閉測試版（林榮國小／豐裡國小；非官方開源輔助工具）：協助簡化公文簽辦、歸檔核對、無障礙校網公告、處務公告轉校網草稿與本機轉寄，已移除 debugger 權限，不接外部 AI，不讀取自然人憑證 PIN 碼。",
   "permissions": [
     "storage",

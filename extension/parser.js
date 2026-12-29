@@ -106,10 +106,18 @@
       pageLines.sort((a, b) => b.y - a.y || a.x - b.x);
       lines.push(...pageLines);
     }
-    return lines.filter((l) => !isJunkLine(l));
+    // 研習代碼、日期剛好折到下一行、自己成一行時，長得跟頁碼、收文章一樣。
+    // 直接採用上游 v2.0.0 字級＋位置判斷：位置在內文左半邊，字級跟前面幾行內文一致就是內文，不能刪（阿凱老師 Issue #6 建議）
+    const recent = [];
+    return lines.filter((l) => {
+      const inBody = l.x > l.pageW * 0.09 && l.x < l.pageW * 0.45 && l.y > 60 && l.y < l.pageH - 60;
+      if (isJunkLine(l, inBody && recent.some((h) => Math.abs(h - l.h) <= 1))) return false;
+      if (inBody) { recent.push(l.h); if (recent.length > 5) recent.shift(); }
+      return true;
+    });
   }
 
-  function isJunkLine(l) {
+  function isJunkLine(l, wrapped) {
     const t = l.text;
     if (!t) return true;
     if (/^[.．·。\s]*$/.test(t)) return true;
@@ -117,12 +125,8 @@
     if (/^第\s*\d+\s*頁/.test(t)) return true;
     if (/■/.test(t)) return true;
     if (/^有附件$/.test(t)) return true;
-    const inHeaderFooter = l.pageH > 0 && (l.y < l.pageH * 0.11 || l.y > l.pageH * 0.90);
-    const inRightEdge = l.pageW > 0 && l.x > l.pageW * 0.58;
-    // 純數字僅於頁首／頁尾或右側邊緣視為頁碼／收文號；內文區純數字（如換行的研習代碼）予以保留
-    if (/^\d+$/.test(t) && (inHeaderFooter || inRightEdge)) return true;
-    // 日期僅於頁首／頁尾或右側收文章區視為戳記時間；內文區換行的活動／報名日期予以保留
-    if (/^\d{2,3}\/\d{1,2}\/\d{1,2}/.test(t) && (inHeaderFooter || inRightEdge)) return true;
+    if (!wrapped && /^\d+$/.test(t)) return true; // 頁碼、收文號、裝訂線旁數字
+    if (!wrapped && /^\d{2,3}\/\d{1,2}\/\d{1,2}/.test(t)) return true; // 收文章時間
     if (/^檔\s*號|^保存年限/.test(t)) return true;
     if (l.x < l.pageW * 0.09) return true; // 左側裝訂線
     if (l.x > l.pageW * 0.9) return true;

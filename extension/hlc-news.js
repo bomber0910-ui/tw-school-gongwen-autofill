@@ -79,9 +79,14 @@
       if (child.tagName === 'H3') continue;
       if (child.id === 'news_info' || child.id === 'news_files') continue;
       if (child.classList && child.classList.contains('dont-print')) continue;
-      const text = String(child.textContent || '').replace(/\s+/g, ' ').trim();
-      if (!text) continue;
-      out.push(text);
+      // 處理以 <br> 換行的公告，避免「一、二、三」黏成同一段（阿凱老師 Issue #6 實測建議）
+      const clone = child.cloneNode(true);
+      clone.querySelectorAll('br').forEach((br) => br.replaceWith('\n'));
+      const rawLines = String(clone.textContent || '').split(/\n+/);
+      for (const line of rawLines) {
+        const text = line.replace(/\s+/g, ' ').trim();
+        if (text) out.push(text);
+      }
     }
     return out;
   }
@@ -166,22 +171,37 @@
     return m ? m[1] : '';
   }
 
-  function extractFirstEventDate(data) {
-    // 優先掃描內文活動／截止日期，最後才用公告時間
-    const body = (data.paragraphs || []).join(' ');
-    const mRoc = body.match(/\b(1[0-2]\d)\s*[年\/.\-]\s*(\d{1,2})\s*[月\/.\-]\s*(\d{1,2})\s*日?/);
+  function parseDateToken(s) {
+    const mRoc = s.match(/\b(1[0-2]\d)\s*[年\/.\-]\s*(\d{1,2})\s*[月\/.\-]\s*(\d{1,2})\s*日?/);
     if (mRoc) {
-      const y = Number(mRoc[1]) + 1911;
-      const mo = String(Number(mRoc[2])).padStart(2, '0');
-      const d = String(Number(mRoc[3])).padStart(2, '0');
-      return `${y}${mo}${d}`;
+      return `${Number(mRoc[1]) + 1911}${String(Number(mRoc[2])).padStart(2, '0')}${String(Number(mRoc[3])).padStart(2, '0')}`;
     }
-    const mWest = body.match(/\b(20\d{2})\s*[年\/.\-]\s*(\d{1,2})\s*[月\/.\-]\s*(\d{1,2})\s*日?/);
+    const mWest = s.match(/\b(20\d{2})\s*[年\/.\-]\s*(\d{1,2})\s*[月\/.\-]\s*(\d{1,2})\s*日?/);
     if (mWest) {
-      const mo = String(Number(mWest[2])).padStart(2, '0');
-      const d = String(Number(mWest[3])).padStart(2, '0');
-      return `${mWest[1]}${mo}${d}`;
+      return `${mWest[1]}${String(Number(mWest[2])).padStart(2, '0')}${String(Number(mWest[3])).padStart(2, '0')}`;
     }
+    return '';
+  }
+
+  function extractFirstEventDate(data) {
+    // 跳過「依據、字第、號函」等舊公文發文日引用句，避免誤當活動日期（阿凱老師 Issue #6 實測建議）
+    const RE_REF = /(?:依\s*據|字\s*第|號\s*函|函\s*示|函\s*知|函\s*轉|發文日期|收文日期|奉\s*核)/;
+    const RE_EVENT_HINT = /(?:活動|研習|會議|報名|截止|期限|日期|時間|辦理|舉行)/;
+    const chunks = (data.paragraphs || []).flatMap((p) => String(p).split(/[。；;]+/)).map((s) => s.trim()).filter(Boolean);
+    const nonRef = chunks.filter((c) => !RE_REF.test(c));
+    // 1. 優先找同時含活動／截止關鍵字的非引用句
+    for (const c of nonRef) {
+      if (RE_EVENT_HINT.test(c)) {
+        const d = parseDateToken(c);
+        if (d) return d;
+      }
+    }
+    // 2. 次優先找任何非引用句的第一個日期
+    for (const c of nonRef) {
+      const d = parseDateToken(c);
+      if (d) return d;
+    }
+    // 3. 都沒有才退回公告時間
     const pub = (data.meta && data.meta.publishDate) || '';
     const mPub = pub.match(/(20\d{2})-(\d{2})-(\d{2})/);
     return mPub ? `${mPub[1]}${mPub[2]}${mPub[3]}` : '';

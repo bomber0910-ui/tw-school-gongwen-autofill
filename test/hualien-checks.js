@@ -187,6 +187,24 @@ assert.ok(hlcHelper.detectDisasterAlert(quakeData), 'disaster announcement must 
 assert.ok(hlcHelper.buildLineSummary(quakeData).includes('防災／緊急優先'), 'LINE summary must show disaster badge');
 assert.ok(/停班停課|地震/.test(edmsCode), 'edms.js red-flag guard must include Hualien disaster keywords');
 
+// 14. 回歸測試（阿凱老師 Issue #6 對照 14 則處務公告實測回饋，v0.4.1）
+const refDateData = {
+  title: '轉知研習公告',
+  meta: { publishDate: '2026-12-29 09:00:00' },
+  paragraphs: ['一、依據教育部115年10月1日臺教字第1150099999號函辦理。', '二、活動日期：116年2月20日（星期六）。'],
+  attachments: [],
+};
+assert.strictEqual(hlcHelper.extractFirstEventDate(refDateData), '20270220', 'must skip reference letter date and pick actual event date');
+const brDom = new JSDOM(`<!doctype html><html><body>
+  <div id="news_content">
+    <h3><a id="news_favorite">★</a>換行測試公告</h3>
+    <p>一、第一點說明。<br>二、第二點說明。<br/>三、第三點說明。</p>
+  </div>
+</body></html>`, { url: 'https://news.hlc.edu.tw/index.php?page=department&id=134599' });
+const brData = hlcHelper.extractAnnouncement(brDom.window.document, 'https://news.hlc.edu.tw/index.php?page=department&id=134599');
+assert.strictEqual(brData.paragraphs.length, 3, 'paragraphs separated by <br> must split into 3 distinct lines');
+assert.strictEqual(brData.paragraphs[1], '二、第二點說明。');
+
 if (failures.length) {
   console.error('Hualien checks FAILED:\n' + failures.join('\n'));
   process.exit(1);
