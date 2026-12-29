@@ -1494,7 +1494,7 @@
       const msgEl = $('#copy-conv-msg');
       try {
         await navigator.clipboard.writeText(CONV_INSTALL_CMD);
-        if (msgEl) msgEl.textContent = '✓ 已複製！請在老師本人 Windows 帳號開一般命令提示字元（不用系統管理員）貼上按 Enter';
+        if (msgEl) msgEl.textContent = '✓ 已複製！請在老師本人 Windows 帳號開一般命令提示字元（以一般使用者身分）貼上按 Enter';
       } catch (e) {
         if (msgEl) msgEl.textContent = '⚠ 複製失敗，請改用 GitHub 下載 extension/native 執行 install-converter.bat';
       }

@@ -205,6 +205,22 @@ const brData = hlcHelper.extractAnnouncement(brDom.window.document, 'https://new
 assert.strictEqual(brData.paragraphs.length, 3, 'paragraphs separated by <br> must split into 3 distinct lines');
 assert.strictEqual(brData.paragraphs[1], '二、第二點說明。');
 
+// 15. 回歸測試（上游 Issue #1 高雄／臺南實測經驗：批示否定句不誤判綠標＋isMain 非 PDF 防呆）
+const odisCode = fs.readFileSync(path.join(EXT, 'odis.js'), 'utf8');
+const runiMatch = odisCode.match(/return\s+(\/\^\(\?:擬\|擬辦\|准\)\?如擬[\s\S]*?\$)\/\.test\(t\);/);
+assert.ok(runiMatch, 'odis.js must keep strict anchored 如擬 regex');
+const runiRegex = new RegExp(runiMatch[1].slice(1));
+assert.ok(runiRegex.test('如擬'), '如擬 should match');
+assert.ok(runiRegex.test('擬如擬辦理'), '擬如擬辦理 should match');
+for (const bad of ['不同意', '不可', '礙難同意', '請修正後如擬', '不宜如擬', '如擬，惟請修正']) {
+  assert.ok(!runiRegex.test(bad), `negative/conditional opinion "${bad}" must NOT match 如擬`);
+}
+const bgCode = fs.readFileSync(path.join(EXT, 'background.js'), 'utf8');
+assert.ok(/P\.isMainDocName\(f\.name\)\s*&&\s*\/\\\.pdf\$\/i\.test\(f\.name\)/.test(bgCode), 'background.js must verify .pdf before treating isMainDocName as main PDF');
+const isMainHits = bgCode.match(/P\.isMainDocName\(f\.name\)/g) || [];
+const isMainGuarded = bgCode.match(/P\.isMainDocName\(f\.name\)\s*&&\s*\/\\\.pdf\$\/i\.test\(f\.name\)/g) || [];
+assert.strictEqual(isMainGuarded.length, isMainHits.length, 'every P.isMainDocName check in background.js must be guarded by .pdf check');
+
 if (failures.length) {
   console.error('Hualien checks FAILED:\n' + failures.join('\n'));
   process.exit(1);

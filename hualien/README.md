@@ -10,13 +10,15 @@
 
 ---
 
-## 目前進度（v0.1.1 — 林榮國小／豐裡國小封閉測試中）
+## 目前進度（v0.4.1 — 林榮國小／豐裡國小封閉測試中）
 
 | 功能 | 目前狀態 |
 | :--- | :--- |
-| `manifest.json` 網域對齊（`odis.hl.gov.tw`、`edms.hl.gov.tw`） | ✅ 已完成（實測確認網址路徑） |
+| `manifest.json` 網域對齊（`odis.hl.gov.tw`、`edms.hl.gov.tw`、`news.hlc.edu.tw`） | ✅ 已完成（實測確認網址路徑） |
 | 資安強化：移除 `debugger` 權限 | ✅ 已完成（靜態驗證通過，零 `chrome.debugger` 呼叫） |
 | 校網公告（XOOPS TadNews `/modules/tadnews/post.php`） | 🟡 已依林榮國小偵察結構對接（`#news_title_input`、`editor_news_content`、`#end_day`、`#upform`），雙校實測中 |
+| 處務公告（`news.hlc.edu.tw`）一鍵轉 TadNews 草稿＋無障礙 HTML | ✅ 已完成（v0.4.0 新增、v0.4.1 依阿凱老師 Issue #6 實測修正 `<br>` 換行與發文日過濾） |
+| 花蓮特色工具：💬 LINE 懶人包／📅 加日曆／⚠️ 防災停班課優先警示 | ✅ 已完成（純本機產生、零外部 API、保留人工最後確認） |
 | 📥 存檔：本文與附件自動命名 | 🟡 封閉測試中（林榮／豐裡） |
 | ✉ 轉寄：純本機 Email 草稿／Google 日曆 | 🟡 封閉測試中（林榮／豐裡） |
 | ✍ 簽辦／會辦：便簽範本填入 | 🟡 封閉測試中（待行政同仁有待辦公文時實測與對照 DOM） |
@@ -39,7 +41,7 @@
 1. 下載封閉測試版 `.zip` 壓縮檔並解壓縮（**解壓縮後的資料夾請保留勿刪除**）。
 2. Chrome 網址列開啟 `chrome://extensions/` → 打開右上角「**開發人員模式**」。
 3. 點擊左上角「**載入未封裝項目**」→ 選取解壓縮後的資料夾（內含 `manifest.json`）。
-4. 確認清單出現「**公文自動填入小幫手（花蓮封閉測試版）v0.1.1**」。
+4. 確認清單出現「**公文自動填入小幫手（花蓮封閉測試版）v0.4.1**」。
 5. 在自動開啟的「我的設定」填寫：處室與職稱、貴校校網公告頁網址（例如 `https://學校網址/modules/tadnews/post.php`）、常用檔號與案次號、擬辦範本 → 按「**💾 儲存並套用**」。
 
 *(※ 公開下載 Release 將於林榮國小與豐裡國小兩校封閉測試確認無誤後再行發布。)*
@@ -50,7 +52,7 @@
 
 - [林榮國小封閉測試說明](./linrong-pilot-guide.md)
 - [四條資安紅線自評表](./security-checklist.md)
-- [第一波靜態驗收報告](./qa-report.md)
+- [全系統 Debug 驗收報告](./qa-report.md)
 - [去識別化 DOM 偵察腳本](../tools/dom-scout-redacted.js)（不含任何公文主旨、文號、姓名或輸入值）
 - 已收集之去識別化結構：[主畫面](./scout-home.json)、[TadNews 公告頁](./scout-llps-tadnews.json)
 

@@ -350,7 +350,7 @@ async function chineseNames(files, nameOpts = {}) {
   const names = files.map((f) => f.name);
   if (!P || !lib) return { names, g: null };
   try {
-    const main = files.find((f) => P.isMainDocName(f.name));
+    const main = files.find((f) => P.isMainDocName(f.name) && /\.pdf$/i.test(f.name)) || null;
     if (!main) return { names, g: null };
     const g = P.parseGongwen(await P.readPdf(lib, b64ToBytes(main.b64), { maxPages: 5 }));
     if (!g.subject) return { names, g: null };
@@ -614,7 +614,7 @@ async function prepareEmail(msg) {
       skipped.push(f.name);
       continue;
     }
-    if (!main && P.isMainDocName(f.name)) main = f;
+    if (!main && P.isMainDocName(f.name) && /\.pdf$/i.test(f.name)) main = f;
     kept.push(f);
   }
   if (!main && kept.length) main = kept.find((f) => /\.pdf$/i.test(f.name)) || null;

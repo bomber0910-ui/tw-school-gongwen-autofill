@@ -1,29 +1,37 @@
-# 花蓮縣學校版全系統 Debug 驗收報告（v0.1.3）
+# 花蓮縣學校版全系統健檢與 Debug 驗收報告（v0.4.1）
 
-> 檢核範圍：`d:\Antigravity\hualien-Od-helper`（本機未推送 GitHub）
+> 檢核範圍：`d:\Antigravity\hualien-Od-helper`（`extension/`、`hualien/`、`test/`，本機未推送 GitHub）
 > 檢核日期：2026-12-29
 
-## 一、本輪抓到並修復之真實 Bug
+## 一、本輪（反重力指揮官全面健檢）抓到並修復之問題
 
-| # | 問題 | 根因 | 修復方式 |
+| # | 問題 | 位置 | 修復方式 |
 |---|---|---|---|
-| 1 | **研習代碼／日期換行被誤刪**（彰化教師回報同款 Bug） | `extension/parser.js` 的 `isJunkLine()` 無條件刪除 `/^\d+$/` 與 `/^\d{2,3}\/\d{1,2}\/\d{1,2}/` | 改為依頁面座標判斷（僅於頁首／頁尾 `y < 11%` / `y > 90%` 或右側 `x > 58%` 視為頁碼／收文章過濾），內文區換行數字與日期一律保留 |
-| 2 | **`options.js` 漏認 TadNews 完整網址** | `hasFullNewsParams` 與 `createUrl` 保留條件只認 `op=school_content_create` | 補上 `/modules/tadnews/post.php` 辨識與完整保留 |
-| 3 | **`school-news-fab.js` 未支援 TadNews** | 僅偵測桃園 `modules/school` 連結 | 新增 TadNews 偵測（`post.php` 不重複顯示；其他 `tadnews` 列表頁指向 `post.php`） |
-| 4 | **`manifest.json` 注入範圍過寬** | `*modules/*` 把 `pdf.min.js` 注入全站非公告頁 | 收斂 `panel.js` / `bridge-main.js` 至 `*/modules/tadnews/post.php*`、`school-news-fab.js` 至 `*/modules/tadnews/*` |
-| 5 | **`postMessage(..., location.origin)` 在 `null` origin 拋出 `DOMException`** | 在 `jsdom` / 沙盒 `iframe` 下 `location.origin === 'null'` | 在 `edms-main.js` 與 `edms.js` 新增安全常數 `POST_ORIGIN`（真實網址仍 100% 鎖定 `location.origin`） |
-| 6 | **死碼清理** | 移除 `GW_TRUSTED_CLICK` 後殘留未使用的 `okPoint()` 與 `clickAllowed` | 乾淨移除 |
+| 1 | **殘留桃園學校網址範例**（`smes.tyc.edu.tw`、`ltes.tyc.edu.tw`） | `extension/options.html` (L281, L315, L317) | 全數改為通用佔位網址 `https://貴校網址/modules/tadnews/post.php` 與花蓮 XOOPS TadNews 說明 |
+| 2 | **小校常見「教導處」漏列於處室選單** | `extension/options.html` (L306) | 與 `edition.js` `chiefPreset.office = '教導處'` 對齊，補入 `<option>教導處</option>` |
+| 3 | **PIN 碼 FAQ 仍描述舊版自動點擊「確定」行為** | `extension/options.html` (L552) | 更新為花蓮版真實行為：已移除 `debugger` 權限，遇憑證視窗強制暫停框紅、由人工手動按下「確定」 |
+| 4 | **殘留桃園／NSS 說明文字** | `extension/options.html` (L532, L548, L569–L570) | 對齊花蓮 XOOPS TadNews 說明（保留對阿凱老師・石門國小之致謝） |
+| 5 | **使用者介面禁用詞殘留** | `extension/options.html` (L397, L562)、`extension/options.js` (L1497)、`extension/edms.js` (L945) | 改為「各處室／主辦公文同仁／一般使用者身分」 |
+| 6 | **過時註解提及 `chrome.debugger`** | `extension/edms-main.js` (L840) | 更新註解以符合花蓮無 `debugger` 權限實作 |
+| 7 | **`hualien/` 文件版號不一致** | `README.md`、`security-checklist.md`、`linrong-pilot-guide.md`、`qa-report.md` | 同步對齊 `v0.4.1` 與實際權限／測試狀態 |
 
-## 二、全套 23 支自動化測試結果
+## 二、尚未修正、待後續決定之觀察建議
 
-- **通過（20 / 23）**：
-  `attachment-names.js`, `edition-defaults.js`, `edms-fileno.js`, `hualien-checks.js`, `incoming-time.js`, `odis-batch-archive.js`, `odis-batch-pagination.js`, `odis-note-approval.js`, `odis-sign-late.js`, `odis-signmenu-close.js`, `odis-toggle.js`, `pdfjs-vendor.js`, `peer-features.js`, `review-templates.js`, `school-news-fab.js`, `school-safety-guards.js`, `seo-geo.js`, `setup-fix.js`, `sw-sim.js`, `unit.js`
-- **僅 3 支因花蓮「刻意移除桃園設計」而預期未過（非 Bug）**：
-  1. `edms-send.js`：僅最後一項斷言「自動按確定完成歸檔」未過（因花蓮版刻意移除 `debugger` 權限、改由人工點擊「確定」）
-  2. `diag-copy.js`：僅斷言 `content_scripts === 4`（含 NSS）未過（花蓮版刻意移除 NSS，為 `3`）
-  3. `nss-unit.js`：花蓮版刻意移除桃園 NSS 模組（`/nss/*`）
+1. **`options.js` 一鍵安裝 Word 轉 PDF 指令（L1492）**：目前仍指向 `cagoooo/tw-school-gongwen-autofill` 上游 `extension/native/`，而 `edition.js` 將 `convertHost` 設為 `tw.edu.hualien.gw_convert`；若校內同仁需使用自動轉 PDF 本機元件，須確認安裝腳本註冊名稱是否對齊。
+2. **`package-lock.json` 有 2 行未提交異動**（移除 `"peer": true`）：屬 `npm.cmd install` 產生，不影響執行，可視需要還原或連同下次提交處理。
+3. **縣市通用化（封測完成後必做）**：`manifest.json` 仍鎖定測試校 `llps.hlc.edu.tw`／`flps.hlc.edu.tw`，並將其他 `*.hlc.edu.tw` 設為 `optional_host_permissions`；待雙校實測穩定後依 `hualien/README.md` 清單轉為全縣通用版。
+4. **真人環境實測（「沒驗到」項目）**：ODIS 簽辦頁、歸檔核對頁、附件／轉寄區之真實行政帳號 DOM 結構與 TadNews 送出草稿流程，以及 DevTools Network 實測抓包，仍需校內測試同仁協助驗證。
 
-## 三、打包產出
+## 三、靜態掃描與測試結果
 
-- **最新本機測試包**：`release/hualien-Od-helper-v0.1.3.zip`（762,203 bytes，已排除 `nss.js`）
-- **GitHub 狀態**：依指示**尚未推送** `hualien` 分支，待確認後再推送。
+- **語法檢查（`node --check`）**：`extension/*.js` 全數 **14 / 14 通過**。
+- **資安與殘留掃描（排除未掛載之 `nss.js`）**：
+  - `tycg.gov.tw`／`tyc.edu.tw`／`smes`／`ltes`／桃園商店 ID：**0 處**
+  - `chrome.debugger` / `"debugger"` 呼叫：**0 處**（僅餘 `background.js:454` 說明已移除之註解）
+  - `postMessage(..., '*')` 寫死萬用字元：**0 處**
+  - `eval(` / `new Function(`：**0 處**
+  - 外部 AI API（OpenAI／Gemini／Anthropic）：**0 處**
+- **自動化測試（`test/*.js` 共 27 支）**：
+  - **20 支通過**：`attachment-names.js`, `edition-defaults.js`, `edms-fileno.js`, `hualien-checks.js`, `incoming-time.js`, `odis-batch-archive.js`, `odis-batch-pagination.js`, `odis-note-approval.js`, `odis-sign-late.js`, `odis-signmenu-close.js`, `odis-toggle.js`, `pdfjs-vendor.js`, `peer-features.js`, `review-templates.js`, `school-news-fab.js`, `school-safety-guards.js`, `seo-geo.js`, `setup-fix.js`, `sw-sim.js`, `unit.js`
+  - **3 支屬花蓮刻意移除設計（預期差異）**：`edms-send.js`（無 `debugger` 自動點確定）、`diag-copy.js`（不含 NSS `content_scripts`）、`nss-unit.js`（排除桃園 NSS）
+  - **4 支為需本機檔案參數之輔助腳本**：`a11y-axe.js`, `compare-all.js`, `native-host.js`, `test-parser.js`

@@ -278,7 +278,7 @@ a.theme-btn { text-decoration: none; display: inline-flex; align-items: center; 
     <button type="button" class="btn" id="open-extensions">🧩 前往擴充功能頁</button>
   </div>
   <div class="upd-bar guide" id="url-needed-bar" hidden role="status" aria-live="polite">
-    <p>📢 <b>剛剛按「📤 送校網」還找不到貴校的公告頁！</b>請在下方「貴校校網網址」貼上貴校首頁（例如 <code>https://www.smes.tyc.edu.tw</code>；<b>NSS 校網</b>只貼首頁到不了，請改貼<b>處室公告頁</b>的整串網址，像 <code>https://貴校網址/nss/s/main/p/staff1</code>）→ 按「💾 儲存並套用」，也可點「🚀 前往貴校新增公告頁」立刻確認右下角綠色按鈕已常駐。</p>
+    <p>📢 <b>剛剛按「📤 送校網」還找不到貴校的公告頁！</b>請在下方「貴校校網網址」貼上貴校首頁或 TadNews 新增公告頁（例如 <code>https://貴校網址/modules/tadnews/post.php</code>）→ 按「💾 儲存並套用」，也可點「🚀 前往貴校新增公告頁」立刻確認右下角綠色按鈕已常駐。</p>
   </div>
   <div class="welcome" id="welcome" hidden>
     <h2>👋 第一次使用，只要填一次</h2>
@@ -303,7 +303,7 @@ a.theme-btn { text-decoration: none; display: inline-flex; align-items: center; 
           <label class="f">處室
             <select id="office">
               <option value="">請選擇</option>
-              <option>教務處</option><option>學務處</option><option>總務處</option><option>輔導室</option>
+              <option>教務處</option><option>教導處</option><option>學務處</option><option>總務處</option><option>輔導室</option>
               <option>人事室</option><option>會計室</option><option>幼兒園</option><option>校長室</option><option>其他</option>
             </select>
           </label>
@@ -312,9 +312,9 @@ a.theme-btn { text-decoration: none; display: inline-flex; align-items: center; 
           </label>
         </div>
         <label class="f">貴校校網網址 <small>選填｜XOOPS 校網貼首頁，NSS 校網貼處室公告頁</small>
-          <input type="text" id="create-url" placeholder="例如：https://www.ltes.tyc.edu.tw" autocomplete="off">
+          <input type="text" id="create-url" placeholder="例如：https://貴校網址/modules/tadnews/post.php" autocomplete="off">
         </label>
-        <p class="hint" id="create-url-hint">XOOPS 校網貼首頁就好（如 https://www.ltes.tyc.edu.tw）；NSS 校網（網址裡有 /nss/）請貼處室公告頁的整串網址（如 https://貴校網址/nss/s/main/p/staff1）。不確定是哪一種，先貼首頁再按下方按鈕，小幫手會幫您認；其他校網可留空，不影響簽辦、存檔與歸檔。</p>
+        <p class="hint" id="create-url-hint">花蓮縣 XOOPS TadNews 校網貼學校首頁或新增公告頁網址皆可（如 https://貴校網址/modules/tadnews/post.php）。不確定網址時可先貼首頁再按下方按鈕，其他校網可留空，不影響簽辦、存檔與歸檔。</p>
         <div class="row-act">
           <button class="btn sm" type="button" id="test-create-url">🚀 前往貴校新增公告頁（確認右下角綠色按鈕）</button>
         </div>
@@ -394,7 +394,7 @@ a.theme-btn { text-decoration: none; display: inline-flex; align-items: center; 
 
       <section class="card" id="sec-rv" aria-labelledby="h-rv">
         <h2 id="h-rv"><span class="no rv" aria-hidden="true">✍</span>我的會辦／核稿意見（選填）</h2>
-        <p class="hint">受會、會核公文列上紫色「✍ 會辦」選單裡的意見（承辦人收到受會公文或主任核稿都能用）。跟上面的擬辦範本分開放，自己承辦的範本就不會混在一起。便簽已經有檔號時，檔號和決行層級都不更動，只填意見。</p>
+        <p class="hint">受會、會核公文列上紫色「✍ 會辦」選單裡的意見（各處室收到受會公文或主任核稿都能用）。跟上面的擬辦範本分開放，自己主辦的範本就不會混在一起。便簽已經有檔號時，檔號和決行層級都不更動，只填意見。</p>
         <label class="opt-chk">
           <input type="checkbox" id="review-on">
           <span><b>紫色「✍ 會辦」選單只顯示我在這一區設定的意見</b><small>打勾後會先帶出原本的四個意見，可以改、可以刪、可以加。「填好後自動傳送」一樣預設不勾，讓您看過再送</small></span>
@@ -529,7 +529,7 @@ a.theme-btn { text-decoration: none; display: inline-flex; align-items: center; 
         </h3>
         <div id="env-check-result" hidden style="margin:6px 0 10px;padding:8px 11px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font-size:var(--fs-xs);white-space:pre-line"></div>
         <ul>
-          <li><b>桃園各校防呆 4 合 1 強化</b>：自動從已辦公文偵測貴校案次號格式（<code>01</code> 或 <code>1</code>）並提供一鍵轉換；遇 306 紅框可直接一鍵切換案次號並儲存；全新安裝首份試跑預設不自動傳送（老用戶維持自動）；存檔改為精準等待 API 完成避免雙重存檔競態，並精準辨識空白編輯畫面給出救援指引</li>
+          <li><b>花蓮各校防呆 4 合 1 強化</b>：自動從已辦公文偵測貴校案次號格式（<code>01</code> 或 <code>1</code>）並提供一鍵轉換；遇 306 紅框可直接一鍵切換案次號並儲存；全新安裝首份試跑預設不自動傳送（老用戶維持自動）；存檔改為精準等待 API 完成避免雙重存檔競態，並精準辨識空白編輯畫面給出救援指引</li>
           <li><b>不怕蓋掉已經寫好的擬辦</b>：便簽已經有不一樣的內容時，選範本會先問要不要換掉，按「取消」就完全不動、也不會送出</li>
           <li><b>📥 存檔資料夾命名可自選</b>：設定頁可自由切換「文號_精簡主旨」「發文日期_精簡主旨」「發文日期_完整主旨」「發文日期_文號_精簡主旨」，搭配公文本文加發文日期排序更清楚</li>
           <li><b>窄螢幕「⋯ 精簡模式」</b>：公文清單上方可一鍵切換精簡，把次常用按鈕收進 <code>⋯</code> 小選單，表格不再被撐高</li>
@@ -545,11 +545,11 @@ a.theme-btn { text-decoration: none; display: inline-flex; align-items: center; 
       </details>
       <details class="qa">
         <summary>案次號填 <code>01</code> 跟 <code>1</code> 會有差別嗎？</summary>
-        <p>會的！桃園各校檔管立案格式不同，有的學校建 <code>01</code>、有的建單數字 <code>1</code>。若填錯位數跳出 306 未立案，外掛會立刻安全煞車並帶您到設定頁，直接點紅框裡的「<b>✨ 一鍵把案次號改為 1（或 01）並儲存</b>」就能一次修好，避免重複存檔造成系統異常。</p>
+        <p>會的！各校檔管立案格式不同，有的學校建 <code>01</code>、有的建單數字 <code>1</code>。若填錯位數跳出 306 未立案，外掛會立刻安全煞車並帶您到設定頁，直接點紅框裡的「<b>✨ 一鍵把案次號改為 1（或 01）並儲存</b>」就能一次修好，避免重複存檔造成系統異常。</p>
       </details>
       <details class="qa">
         <summary>自然人憑證 PIN 碼歸檔會不會有安全疑慮？</summary>
-        <p>完全不會！外掛<b>絕不讀取、不儲存、也不填入 PIN 碼</b>，只會確認公文系統自己有沒有已經記住密碼，有記住才送出「確定」點擊；如果還沒輸入，會立刻停下來請你親自輸入。</p>
+        <p>完全不會！外掛<b>絕不讀取、不儲存、也不填入 PIN 碼</b>；花蓮版亦已移除 <code>debugger</code> 權限，遇到憑證視窗會立刻停下來框紅提示，請您親自確認並手動按下「確定」。</p>
       </details>
       <details class="qa">
         <summary>決行「批次一鍵歸檔」怎麼用最安全？</summary>
@@ -559,15 +559,15 @@ a.theme-btn { text-decoration: none; display: inline-flex; align-items: center; 
         <summary>發公告遇到 Word／Excel 附件跳「尚未安裝自動轉 PDF 選用元件」怎麼辦？</summary>
         <p>這不是故障喔！只是校網無障礙規範建議上傳 PDF／ODT，有兩種做法：<br>
         <b>① 免安裝最快做法</b>：把 Word 檔另存成 PDF，回公告面板點「<b>🔄 改選已轉好的 PDF／ODT</b>」換上去即可。<br>
-        <b>② 安裝自動轉 PDF 選用元件（限 Windows）</b>：確認電腦有裝 LibreOffice 或 Microsoft Office，在<b>老師平常登入的 Windows 帳號</b>（不用系統管理員身分）開啟一般命令提示字元（CMD），貼上以下指令按 Enter 即可完成安裝，安裝後外掛升級也不會失效：</p>
+        <b>② 安裝自動轉 PDF 選用元件（限 Windows）</b>：確認電腦有裝 LibreOffice 或 Microsoft Office，在<b>老師平常登入的 Windows 帳號</b>（以一般使用者身分）開啟一般命令提示字元（CMD），貼上以下指令按 Enter 即可完成安裝，安裝後外掛升級也不會失效：</p>
         <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
           <button type="button" class="btn sm" id="copy-conv-cmd">📋 複製一鍵安裝指令</button>
           <span id="copy-conv-msg" style="font-size:var(--fs-xs);color:var(--green)"></span>
         </div>
       </details>
       <details class="qa">
-        <summary>我們學校不是用桃園 XOOPS 校網，也能用嗎？</summary>
-        <p>可以！除了桃園 <b>XOOPS</b>，本版也已原生支援 <b>NSS（New SiteServer）</b> 校網（設定頁要貼<b>處室公告頁</b>的整串網址，像 <code>https://貴校網址/nss/s/main/p/staff1</code>，只貼首頁到不了公告頁）；其他縣市或校網也能使用簽辦、歸檔、存檔、<code>Alt+Shift+E</code> 轉寄 Email 與「<b>&lt;/&gt; 複製無障礙 HTML</b>」。</p>
+        <summary>我們學校不是用 XOOPS TadNews 校網，也能用嗎？</summary>
+        <p>可以！除了花蓮 <b>XOOPS TadNews</b>，其他校網也能使用簽辦、歸檔、存檔、<code>Alt+Shift+E</code> 轉寄 Email 與「<b>&lt;/&gt; 複製無障礙 HTML</b>」。</p>
       </details>
       <details class="qa">
         <summary>公文分頁放了一整天沒關，突然點按鈕沒反應怎麼辦？</summary>
