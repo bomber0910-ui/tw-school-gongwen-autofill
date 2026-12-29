@@ -915,13 +915,13 @@
   function openFix(fix) {
     try { chrome.runtime.sendMessage({ type: 'GW_OPEN_OPTIONS', fix }); } catch (e) { /* 擴充功能剛更新 */ }
   }
-  // 精簡版二次紅旗守門員（參考新竹市版 Issue #3）：打開公文後再掃一次密件／最速件／特別件，命中就強制取消自動傳送
+  // 精簡版二次紅旗守門員（參考新竹市版 Issue #3＋花蓮防災警示）：打開公文後再掃一次密件／最速件／防災關鍵字，命中就強制取消自動傳送
   function enforceEdmsAutoSendGuard(job) {
     if (!job || !job.autoSend) return '';
     const txt = String(document.title || '') + ' ' + String((document.body && document.body.innerText) || '').slice(0, 1200);
-    if (/(?:最速件|特別件|密件|機密|絕對機密|極機密)/.test(txt)) {
+    if (/(?:最速件|特別件|密件|機密|絕對機密|極機密|天然災害|停班停課|地震|豪雨|颱風|土石流|災損|搶修)/.test(txt)) {
       job.autoSend = false;
-      return '⚠ 偵測到「最速件／特別件／密件」紅旗，已自動取消自動傳送，請人工確認後再送出';
+      return '⚠ 偵測到「最速件／密件／防災緊急」紅旗，已自動取消自動傳送，請人工優先確認後再送出';
     }
     return '';
   }

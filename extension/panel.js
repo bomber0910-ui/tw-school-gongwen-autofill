@@ -916,7 +916,27 @@
   const hasRuntime = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage;
   function consumeHandoffIfNeeded() {
     if (!hasRuntime) return;
-    if (pendingOpenHash || /gongwen-open/.test(location.hash)) {
+    if (/hlc-news-draft/.test(location.hash) && hasChromeStorage) {
+      try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) { /* ignore */ }
+      chrome.storage.local.get('hlcNewsDraft').then(async (res) => {
+        const draft = res && res.hlcNewsDraft;
+        await chrome.storage.local.remove('hlcNewsDraft').catch(() => {});
+        if (!draft || (draft.ts && Date.now() - draft.ts > 10 * 60 * 1000)) {
+          return toast('處務公告草稿已過期，請回原公告頁再按一次「📤 送校網草稿」。');
+        }
+        const t = document.getElementById('content_title') || document.getElementById('news_title_input');
+        if (t && draft.title) {
+          t.value = draft.title;
+          t.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        try {
+          await fillEditor(draft.html || '', '');
+          toast('已帶入「花蓮縣教育處處務公告」無障礙草稿（標題與內文／附件連結）。\n請檢查後自行按下「發布」（小幫手不會自動發布）。');
+        } catch (err) {
+          toast('帶入處務公告內容失敗：' + String((err && err.message) || err));
+        }
+      }, () => {});
+    } else if (pendingOpenHash || /gongwen-open/.test(location.hash)) {
       pendingOpenHash = false;
       try { history.replaceState(null, '', location.href.split('#')[0]); } catch (e) { /* ignore */ }
       ui.drawer.classList.add('open');

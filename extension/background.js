@@ -767,9 +767,24 @@ if (chrome.tabs && chrome.tabs.onUpdated) {
   });
 }
 
+async function openHlcDraft() {
+  const cfg = await chrome.storage.local.get(['createUrl', 'gwConfig']);
+  let url = resolveCreateUrl(cfg, DEFAULT_CREATE_URL);
+  if (!url) {
+    await chrome.storage.local.set({ needCreateUrlHint: Date.now() }).catch(() => {});
+    chrome.runtime.openOptionsPage();
+    return { ok: false, error: '尚未設定貴校 TadNews 公告頁網址：已開啟「⚙ 我的設定」，填寫後再按一次「送校網草稿」' };
+  }
+  url = await ensureFullNewsCreateUrl(url, cfg.gwConfig && cfg.gwConfig.office);
+  if (!url) return { ok: false, error: '請先在「⚙ 我的設定」填寫貴校 TadNews 新增公告頁網址' };
+  await chrome.tabs.create({ url: url.split('#')[0] + '#hlc-news-draft' });
+  return { ok: true, url };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const job = msg && msg.type === 'GW_OPEN_OPTIONS' ? openOptions(msg.fix)
     : msg && msg.type === 'GW_HANDOFF' ? handleHandoff(msg)
+    : msg && msg.type === 'GW_OPEN_HLC_DRAFT' ? openHlcDraft()
     : msg && msg.type === 'GW_TAKE' ? handleTake()
       : msg && msg.type === 'GW_PREPARE_EMAIL' ? prepareEmail(msg)
         : msg && msg.type === 'GW_SAVE_EMAIL_FILES' ? saveEmailFiles(msg)

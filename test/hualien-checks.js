@@ -127,6 +127,66 @@ const parsedStamp = P.parseGongwen({
 });
 assert.ok(!/1123/.test(String(parsedStamp.subject || '')), 'right-margin riding stamp digit must NOT merge into 112年');
 
+// 12. 驗證 Tier 3 花蓮處務公告（news.hlc.edu.tw）擷取與無障礙 HTML 生成
+assert.ok(manifest.host_permissions.includes('https://news.hlc.edu.tw/*'), 'missing news.hlc.edu.tw host permission');
+const hlcNewsCode = fs.readFileSync(path.join(EXT, 'hlc-news.js'), 'utf8');
+assert.ok(!/\.innerHTML\s*=/.test(hlcNewsCode), 'hlc-news.js must NOT assign innerHTML directly');
+require(path.join(EXT, 'hlc-news.js'));
+const { JSDOM } = require('jsdom');
+const hlcDom = new JSDOM(`<!doctype html><html><body>
+  <div id="news_content">
+    <h3><a id="news_favorite">★</a>花蓮縣 115 學年度研習公告</h3>
+    <div id="news_info">
+      <div class="col"><b>主辦單位：</b><span class="val">課程教學科</span></div>
+      <div class="col"><b>公告時間：</b><span class="val">2026-12-29 09:00:00</span></div>
+      <div class="col"><b>連絡電話：</b><span class="val">03-8462860</span></div>
+    </div>
+    <p>請於期限前至 https://forms.gle/test123 完成報名。</p>
+    <div id="news_files"><ul class="tuf-icon">
+      <li class="tuf-icon-item">
+        <a class="thumbnail pdf" href="/index.php?op=tufdl&amp;files_sn=123&amp;fn=guide.pdf">PDF</a>
+        <div class="file_description">研習實施計畫.pdf</div>
+      </li>
+      <li class="tuf-icon-item">
+        <a class="thumbnail odt" href="javascript:void(0)" onclick="downloadFile(456, '報名表.odt')">ODT</a>
+        <div class="file_description">報名表.odt</div>
+      </li>
+    </ul></div>
+  </div>
+</body></html>`, { url: 'https://news.hlc.edu.tw/index.php?page=department&id=134502' });
+const hlcHelper = globalThis.HlcNewsHelper;
+assert.ok(hlcHelper.isDetailPage('https://news.hlc.edu.tw/index.php?page=department&id=134502'));
+const hlcData = hlcHelper.extractAnnouncement(hlcDom.window.document, 'https://news.hlc.edu.tw/index.php?page=department&id=134502');
+assert.strictEqual(hlcData.title, '花蓮縣 115 學年度研習公告');
+assert.strictEqual(hlcData.meta.unit, '課程教學科');
+assert.strictEqual(hlcData.attachments.length, 2);
+assert.ok(hlcData.attachments[1].url.startsWith('https://news.hlc.edu.tw/index.php?op=tufdl&files_sn=456'));
+const hlcHtml = hlcHelper.buildAccessibleHtml(hlcData);
+assert.ok(hlcHtml.includes('<h3>相關附件</h3>'), 'missing attachments heading');
+assert.ok(hlcHtml.includes('href="https://forms.gle/test123"'), 'body URL must be linkified');
+assert.ok(!/javascript:/i.test(hlcHtml), 'accessible HTML must NOT contain javascript: URLs');
+
+// 13. 驗證花蓮獨有創意功能（v0.4.0）：LINE 懶人包、處務公告加 Google 日曆、防災／停班停課優先警示
+const workshopData = {
+  title: '花蓮縣 115 學年度 AI 研習',
+  meta: { unit: '課程教學科', publishDate: '2026-12-29 09:00:00', phone: '03-8462860' },
+  paragraphs: ['研習代碼：521489', '活動日期：116年1月15日，報名連結：https://forms.gle/hl123'],
+  attachments: [{ name: '簡章.pdf', url: 'https://news.hlc.edu.tw/index.php?op=tufdl&files_sn=1&fn=a.pdf', ext: 'PDF' }],
+  sourceUrl: 'https://news.hlc.edu.tw/index.php?page=department&id=999',
+};
+const lineText = hlcHelper.buildLineSummary(workshopData);
+assert.ok(lineText.includes('521489'), 'LINE summary must include workshop code');
+assert.ok(lineText.includes('https://forms.gle/hl123'), 'LINE summary must include first link');
+assert.ok(lineText.includes('簡章.pdf'), 'LINE summary must include attachment name');
+assert.strictEqual(hlcHelper.detectDisasterAlert(workshopData), '', 'normal workshop must NOT trigger disaster alert');
+const calUrl = hlcHelper.buildCalendarUrl(workshopData);
+assert.ok(calUrl.startsWith('https://calendar.google.com/calendar/render?'), 'must generate valid Google Calendar URL');
+assert.ok(calUrl.includes('dates=20270115%2F20270116'), 'must parse ROC date 116年1月15日 into 20270115/20270116');
+const quakeData = { title: '地震災損通報提醒', paragraphs: ['因地震及豪雨影響，請各校確認停班停課。'], meta: {}, attachments: [] };
+assert.ok(hlcHelper.detectDisasterAlert(quakeData), 'disaster announcement must trigger alert badge');
+assert.ok(hlcHelper.buildLineSummary(quakeData).includes('防災／緊急優先'), 'LINE summary must show disaster badge');
+assert.ok(/停班停課|地震/.test(edmsCode), 'edms.js red-flag guard must include Hualien disaster keywords');
+
 if (failures.length) {
   console.error('Hualien checks FAILED:\n' + failures.join('\n'));
   process.exit(1);
