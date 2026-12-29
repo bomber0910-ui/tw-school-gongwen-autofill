@@ -12,6 +12,7 @@
   const pageType = (q.get('type') || '').toLowerCase();
   // 新增公告頁交給 panel.js；行事曆等非公告頁不干擾
   if (op === 'school_content_create') return;
+  if (/\/modules\/tadnews\/post\.php/i.test(location.pathname)) return;
   if (pageType && pageType !== 'news') return;
   if (/calendar/i.test(op)) return;
 
@@ -21,6 +22,7 @@
   function isFullNewsCreate(url) {
     try {
       const p = new URL(url);
+      if (/\/modules\/tadnews\/post\.php/i.test(p.pathname)) return true;
       const t = (p.searchParams.get('type') || '').toLowerCase();
       return /\/modules\/school\//i.test(p.pathname) &&
         /op=school_content_create/i.test(p.search) &&
@@ -152,7 +154,9 @@
   function start(st) {
     const conf = (st && st.gwConfig) || {};
     const explicitDept = (String(conf.createUrl || '').match(/department_id=(\d+)/i) || [])[1] || '';
-    const res = findNewsCreateUrl(conf.office || '', explicitDept);
+    const res = /\/modules\/tadnews\//i.test(location.pathname)
+      ? { url: `${location.origin}/modules/tadnews/post.php`, confident: true }
+      : findNewsCreateUrl(conf.office || '', explicitDept);
     targetCreateUrl = res.url;
     const saved = st && st.createUrl && isFullNewsCreate(st.createUrl) ? st.createUrl : '';
 

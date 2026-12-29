@@ -139,6 +139,7 @@
   function hasFullNewsParams(u) {
     try {
       const p = new URL(u);
+      if (/\/modules\/tadnews\/post\.php/i.test(p.pathname)) return true;
       if (/\/nss\//i.test(p.pathname)) return true;
       const t = (p.searchParams.get('type') || '').toLowerCase();
       return /op=school_content_create/i.test(p.search) && !!p.searchParams.get('department_id') && !!p.searchParams.get('page_id') && (!t || t === 'news');
@@ -790,8 +791,8 @@
         if (!raw) return '';
         const norm = normalizeCreateUrl(raw);
         if (!norm) return raw;
-        // 只要貼的是 NSS 公告頁、XOOPS 新增公告頁，或帶有處室編號（department_id）的處室頁面，完整保留網址，避免被砍回首頁
-        return (/\/nss\//i.test(norm) || /op=school_content_create/i.test(raw) || !!getUrlDeptId(norm)) ? norm : shortSchoolUrl(raw);
+        // 只要貼的是 TadNews 新增公告頁、NSS 公告頁、XOOPS 新增公告頁，或帶有處室編號（department_id）的處室頁面，完整保留網址，避免被砍回首頁
+        return (/\/modules\/tadnews\/post\.php/i.test(norm) || /\/nss\//i.test(norm) || /op=school_content_create/i.test(raw) || !!getUrlDeptId(norm)) ? norm : shortSchoolUrl(raw);
       })(),
       appendFileType: !!cfg.appendFileType,
       includeDocNoInMain: !!cfg.includeDocNoInMain,
@@ -960,7 +961,7 @@
       '⚡ 讓花蓮縣公文系統一鍵簽辦、決行歸檔、免下載送校網發公告！',
       '',
       '1️⃣ 點這裡安裝擴充功能' + (ver ? `（目前 ${ver}）` : ''),
-      'https://chromewebstore.google.com/detail/mgngigfchifffeiajgekeeadcoglcfbe',
+      'https://github.com/bomber0910-ui/tw-school-gongwen-autofill/blob/hualien/hualien/README.md',
       '2️⃣ 點 Chrome 右上角「🧩 拼圖」圖示，把本外掛釘選到工具列',
       '3️⃣ 點進外掛「⚙ 我的設定」→ 按「⬆ 匯入設定檔」選剛剛傳給您的 .json 檔，確認處室／職稱沒問題後按「💾 儲存並套用」就完成了！',
       '🎬 第一集・5 步驟完整教學：https://youtu.be/HjLUcOu5ylQ',
@@ -1568,7 +1569,7 @@
   if ($('#copy-share')) $('#copy-share').addEventListener('click', copyShareGuide);
   if ($('#copy-store-url')) {
     $('#copy-store-url').addEventListener('click', async () => {
-      const storeUrl = 'https://chromewebstore.google.com/detail/mgngigfchifffeiajgekeeadcoglcfbe';
+      const storeUrl = 'https://github.com/bomber0910-ui/tw-school-gongwen-autofill/blob/hualien/hualien/README.md';
       try {
         await navigator.clipboard.writeText(storeUrl);
         setMsg('✓ 已複製 Chrome 商店安裝網址，可以直接推薦給同事！', 'ok');

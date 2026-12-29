@@ -8,6 +8,7 @@
   'use strict';
   if (window.__gwEdmsMain) return;
   window.__gwEdmsMain = true;
+  const POST_ORIGIN = (location.origin && location.origin !== 'null') ? location.origin : '*';
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   // 右下角「稿／簽」是 position: fixed，offsetParent 會是 null，改用實際有沒有畫在畫面上判斷
@@ -174,7 +175,7 @@
         return;
       }
       txt.textContent = `⏳ 正在儲存「${info.cls} ${info.name}（案次 ${info.caseNo}）」…`;
-      window.postMessage({ type: 'GW_GRAB_CLASS', ...info }, location.origin);
+      window.postMessage({ type: 'GW_GRAB_CLASS', ...info }, POST_ORIGIN);
     });
     bar.append(txt, btn);
     d.body.insertBefore(bar, d.body.firstChild);
@@ -845,7 +846,7 @@
       pressedOk = true;
       if (!submittingNotified && menuText === '傳送歸檔') {
         submittingNotified = true;
-        window.postMessage({ type: 'GW_ARCHIVE_SUBMITTING' }, location.origin);
+        window.postMessage({ type: 'GW_ARCHIVE_SUBMITTING' }, POST_ORIGIN);
       }
     };
     const closestEl = (t, sel) => {
@@ -858,7 +859,7 @@
         pressedOk = false;
         if (submittingNotified) {
           submittingNotified = false;
-          window.postMessage({ type: 'GW_ARCHIVE_CANCELLED' }, location.origin);
+          window.postMessage({ type: 'GW_ARCHIVE_CANCELLED' }, POST_ORIGIN);
         }
       }
     }, true);
@@ -909,9 +910,9 @@
           d.head.appendChild(st);
           try { btn.focus(); } catch (e) { /* ignore */ }
         }
-        window.postMessage({ type: 'GW_ARCHIVE_ASK', msg: `已核對：${what}。請確認後親自點擊紅框的「確定」完成簽章送出。` }, location.origin);
+        window.postMessage({ type: 'GW_ARCHIVE_ASK', msg: `已核對：${what}。請確認後親自點擊紅框的「確定」完成簽章送出。` }, POST_ORIGIN);
       } else {
-        window.postMessage({ type: 'GW_ARCHIVE_ASK', msg: `${note}已核對（${what}）並自動按下「確定」，憑證簽章送出中…` }, location.origin);
+        window.postMessage({ type: 'GW_ARCHIVE_ASK', msg: `${note}已核對（${what}）並自動按下「確定」，憑證簽章送出中…` }, POST_ORIGIN);
       }
       // 同時偵測按下確定後公文系統跳出的錯誤提示窗（如 P11 讀卡失敗、憑證錯誤），並等到憑證簽章小窗、傳送框、PostBack 與本頁送出選單都真正結束才算完成
       let settledSince = 0;
@@ -940,14 +941,14 @@
     if (waitRes && waitRes.alert) {
       if (submittingNotified) {
         submittingNotified = false;
-        window.postMessage({ type: 'GW_ARCHIVE_CANCELLED' }, location.origin);
+        window.postMessage({ type: 'GW_ARCHIVE_CANCELLED' }, POST_ORIGIN);
       }
       throw new Error('傳送時公文系統說「' + waitRes.alert + '」，已安全暫停');
     }
     if (waitRes && waitRes.stuck) {
       if (submittingNotified) {
         submittingNotified = false;
-        window.postMessage({ type: 'GW_ARCHIVE_CANCELLED' }, location.origin);
+        window.postMessage({ type: 'GW_ARCHIVE_CANCELLED' }, POST_ORIGIN);
       }
       throw new Error('已按確定，但公文系統尚未完成「' + menuText + '」（請確認憑證簽章小窗是否已完成）');
     }
@@ -1096,13 +1097,13 @@
   window.__gwPaperLevel = paperLevel; // 給測試用
   function checkSendSignTarget(evn, user, job, pageLevel) {
     const allowDecision = !!(job && job.allowDecisionSend);
+    const kept = !!(job && job.fileNoKept); // 層級沒有更動時，範本寫的層級不算數
+    const curLevel = String(pageLevel || (job && !kept && job.level) || '').trim();
     if (/^退回/.test(evn)) return '傳送方式是「退回」，為安全起見請自己確認後再按確定';
     if (/^決行/.test(evn)) {
       if (job && job.reviewKind === 'co') return '傳送方式是「決行」，但這筆用的是會辦意見，為安全起見請自己確認後再按確定';
       if (/發文/.test(evn)) return '傳送方式是「' + evn + '」，為避免誤發文請自己確認後再按確定';
       if (!allowDecision) return '傳送方式是「決行」：為避免誤決行，請自己確認按確定（處室主任若常做第二層決行，可在「我的設定」勾選「允許第二層自動決行」）';
-      const kept = !!(job && job.fileNoKept); // 層級沒有更動時，範本寫的層級不算數
-      const curLevel = String(pageLevel || (job && !kept && job.level) || '').trim();
       if (kept && !curLevel) return '傳送方式是「決行」，但看不出便簽上原本的決行層級，為避免誤決行請自己確認後再按確定';
       if (curLevel && curLevel !== '第二層決行') {
         return '傳送方式是「決行」，但這份公文不是「第二層決行」（目前為「' + curLevel + '」），為避免誤決行請自己確認後再按確定';
@@ -1110,6 +1111,10 @@
       return '';
     }
     if (!/^(陳核|會辦|核稿)/.test(evn)) return '傳送方式是「' + (evn || '空白') + '」，不是陳核／會辦／核稿，請自己確認後傳送';
+    // v1.9.98：便簽設第二層決行，但傳送對象是校長時先停下來提醒，避免主任誤送給校長或誤決行
+    if (/^(陳核|核稿)/.test(evn) && /校長/.test(user) && /^第[二三]層決行$/.test(curLevel)) {
+      return '便簽是「' + curLevel + '」，但傳送對象是校長，已先停下、還沒送出。主任要自己決行：請把「傳送方式」改選「決行」再按確定；確實要給校長看：直接按確定就好';
+    }
     return !user ? '傳送對象是空的，請自己選好後傳送' : '';
   }
   window.__gwCheckSendSign = checkSendSignTarget; // 給測試用
@@ -1194,22 +1199,6 @@
       }
     }
   }
-  // 「確定」在最上層視窗中的位置（CSS 像素，含 iframe 位移），交給擴充功能點
-  function okPoint(f) {
-    const btn = f.document.getElementById('RadButtonOK');
-    if (!btn || !visible(btn)) return null;
-    const fe = f.frameElement;
-    const b = btn.getBoundingClientRect();
-    const r = fe.getBoundingClientRect();
-    const x = r.left + fe.clientLeft + b.left + b.width / 2;
-    const y = r.top + fe.clientTop + b.top + b.height / 2;
-    // 點的位置真的是確定按鈕才點（避免被別的視窗蓋住而點錯）
-    const hitFrame = document.elementFromPoint(x, y);
-    if (hitFrame !== fe) return null;
-    const hit = f.document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
-    if (!hit || !(hit === btn || btn.contains(hit))) return null;
-    return { x, y };
-  }
   // 花蓮版已移除 debugger 權限，最終「確定」一律改由人工親自點擊，絕不自動送出。
   function trustedClickOk() {
     return Promise.resolve({ ok: false, manualClickRequired: true, error: '請由人工親自點擊「確定」' });
@@ -1223,9 +1212,9 @@
       preflightGuard();
       await waitFor(() => hasTopMenuReady('傳送歸檔'), 10000, 200);
       await archive();
-      window.postMessage({ type: 'GW_ARCHIVE_DONE', ok: true, msg: '' }, location.origin);
+      window.postMessage({ type: 'GW_ARCHIVE_DONE', ok: true, msg: '' }, POST_ORIGIN);
     } catch (err) {
-      window.postMessage({ type: 'GW_ARCHIVE_DONE', ok: false, msg: String(err && err.message || err) }, location.origin);
+      window.postMessage({ type: 'GW_ARCHIVE_DONE', ok: false, msg: String(err && err.message || err) }, POST_ORIGIN);
     } finally {
       busy = false;
     }
@@ -1236,7 +1225,7 @@
     const job = ev.data.job || {};
     const steps = [];
     let keepNo = false; // 會辦時便簽已有檔號：檔號與決行層級都不更動
-    const reply = (ok, msg, fix, cancelled) => window.postMessage({ type: 'GW_SIGN_DONE', ok, msg, steps, fix, cancelled: !!cancelled }, location.origin);
+    const reply = (ok, msg, fix, cancelled) => window.postMessage({ type: 'GW_SIGN_DONE', ok, msg, steps, fix, cancelled: !!cancelled }, POST_ORIGIN);
     try {
       preflightGuard();
       await waitFor(() => window.CKEDITOR && document.readyState === 'complete', 20000);
@@ -1325,7 +1314,7 @@
         }
       }
     }
-    window.postMessage({ type: 'GW_EMAIL_INFO_RESULT', info: { subject, agency, date, speed, bodyText, attachmentNames } }, location.origin);
+    window.postMessage({ type: 'GW_EMAIL_INFO_RESULT', info: { subject, agency, date, speed, bodyText, attachmentNames } }, POST_ORIGIN);
   });
-  window.postMessage({ type: 'GW_SIGN_READY' }, location.origin);
+  window.postMessage({ type: 'GW_SIGN_READY' }, POST_ORIGIN);
 })();

@@ -8,6 +8,7 @@
   'use strict';
   if (window.__gwEdms) return;
   window.__gwEdms = true;
+  const POST_ORIGIN = (location.origin && location.origin !== 'null') ? location.origin : '*';
 
   const T = globalThis.GW_SIGN_TEMPLATES || [];
   const C = globalThis.GW_FILE_CLASSES || [];
@@ -595,7 +596,7 @@
     panel.classList.remove('open');
     fab.setAttribute('aria-expanded', 'false');
     say('正在整理目前公文的 Email 轉寄草稿…', false, 0);
-    window.postMessage({ type: 'GW_EXTRACT_EMAIL_INFO' }, location.origin);
+    window.postMessage({ type: 'GW_EXTRACT_EMAIL_INFO' }, POST_ORIGIN);
     emailWaiter = setTimeout(() => { emailWaiter = null; say('⚠ 讀不到目前公文內容，請先確認公文已載入完成。', true, 6000); }, 4000);
   }
   function bumpStat(kind) {
@@ -867,7 +868,7 @@
     const name = String(ev.data.name || '').trim();
     const caseNo = String(ev.data.caseNo || '01').trim() || '01';
     if (!/^\d{1,6}$/.test(cls)) {
-      window.postMessage({ type: 'GW_GRAB_CLASS_DONE', ok: false, msg: `分類號「${cls}」格式不正確` }, location.origin);
+      window.postMessage({ type: 'GW_GRAB_CLASS_DONE', ok: false, msg: `分類號「${cls}」格式不正確` }, POST_ORIGIN);
       return;
     }
     try {
@@ -899,16 +900,13 @@
       const label = `${cls}${name ? ' ' + name : ''}（案次 ${caseNo}）`;
       const msg = isUpdate ? `已更新「${label}」到我的設定！` : `已新增「${label}」到我的設定！`;
       say(`✓ ${msg}`, false, 6000);
-      window.postMessage({ type: 'GW_GRAB_CLASS_DONE', ok: true, msg }, location.origin);
+      window.postMessage({ type: 'GW_GRAB_CLASS_DONE', ok: true, msg }, POST_ORIGIN);
     } catch (e) {
       const msg = '儲存失敗，請重新整理頁面再試';
       say(`⚠ ${msg}`, true, 6000);
-      window.postMessage({ type: 'GW_GRAB_CLASS_DONE', ok: false, msg }, location.origin);
+      window.postMessage({ type: 'GW_GRAB_CLASS_DONE', ok: false, msg }, POST_ORIGIN);
     }
   });
-
-  // 頁面要求「真人點擊」確定時才用：只在擴充功能自己啟動的歸檔／自動傳送工作中、每次工作只准一次
-  let clickAllowed = false;
 
   // ---------- 叫頁面世界的 edms-main.js 動手 ----------
   let signSending = false; // 這次簽辦要自動傳送：允許代按一次「確定」
@@ -917,20 +915,28 @@
   function openFix(fix) {
     try { chrome.runtime.sendMessage({ type: 'GW_OPEN_OPTIONS', fix }); } catch (e) { /* 擴充功能剛更新 */ }
   }
+  // 精簡版二次紅旗守門員（參考新竹市版 Issue #3）：打開公文後再掃一次密件／最速件／特別件，命中就強制取消自動傳送
+  function enforceEdmsAutoSendGuard(job) {
+    if (!job || !job.autoSend) return '';
+    const txt = String(document.title || '') + ' ' + String((document.body && document.body.innerText) || '').slice(0, 1200);
+    if (/(?:最速件|特別件|密件|機密|絕對機密|極機密)/.test(txt)) {
+      job.autoSend = false;
+      return '⚠ 偵測到「最速件／特別件／密件」紅旗，已自動取消自動傳送，請人工確認後再送出';
+    }
+    return '';
+  }
   function run(job) {
     if (running) return;
     running = true;
     hideGuide(false);
+    const guardMsg = enforceEdmsAutoSendGuard(job);
     jobLabel = job.label || '';
     jobDocNo = job.docNo || pageDocNo();
     signSending = !!job.autoSend;
-    if (signSending) {
-      clickAllowed = true;
-    }
     // 安全護欄：不再寫入重載後盲目自動補存的 pendingSendOnly（避免存檔異常重載時連撞公文系統後端）
     try { chrome.storage.local.remove('pendingSendOnly'); } catch (e) { /* ignore */ }
-    say(job.sendOnly ? '便簽已存檔，接著自動傳送…' : `填入中：${job.label}（${job.review ? '便簽已有檔號就不更動' : `${job.fileClass ? `檔號 ${job.fileClass}/${job.caseNo}、` : ''}${job.level}`}）${job.autoSend ? '，填好後自動傳送' : ''}…`, false, 0);
-    window.postMessage({ type: 'GW_SIGN_FILL', job }, location.origin);
+    say(guardMsg || (job.sendOnly ? '便簽已存檔，接著自動傳送…' : `填入中：${job.label}（${job.review ? '便簽已有檔號就不更動' : `${job.fileClass ? `檔號 ${job.fileClass}/${job.caseNo}、` : ''}${job.level}`}）${job.autoSend ? '，填好後自動傳送' : ''}…`), false, guardMsg ? 8000 : 0);
+    window.postMessage({ type: 'GW_SIGN_FILL', job }, POST_ORIGIN);
   }
   // 針對不同卡關點給各校組長聽得懂的「原因＋下一步怎麼做」指引與快速救援按鈕
   function buildHelpHint(rawMsg, steps) {
@@ -969,7 +975,6 @@
     const wantedSend = signSending;
     running = false;
     signSending = false;
-    clickAllowed = false;
     try { chrome.storage.local.remove('pendingSendOnly'); } catch (e) { /* ignore */ }
     if (ev.data.cancelled) { // 老師在「要不要換掉原本內容」按了取消：不是出錯，也沒有送出
       const note = `↩ ${ev.data.msg}`;
@@ -1129,8 +1134,7 @@
     const docNo = docNoOverride || pageDocNo() || activeBatchDocNo;
     jobDocNo = docNo;
     say(`歸檔中${docNo ? '：' + docNo : ''}（存查歸檔 → 檔管人員）…`, false, 0);
-    clickAllowed = true;
-    window.postMessage({ type: 'GW_ARCHIVE', docNo }, location.origin);
+    window.postMessage({ type: 'GW_ARCHIVE', docNo }, POST_ORIGIN);
   }
   let archiveChecking = false;
   async function tryArchive() {
