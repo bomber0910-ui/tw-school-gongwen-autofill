@@ -33,7 +33,7 @@
    - 面向使用者的 UI、文件、截圖與通知，一律禁用「戰情室／戰情」「承辦」「系統管理員／管理員」。
    - 嚴禁提交真實公文主旨、文號、學校內網截圖或個人信箱。
 8. **強制驗證閘門（先自己抓錯再交付）**
-   - 每次修改後必跑：`node --check extension/*.js`、`node test/akai-redteam.js`、`node test/edms-memo-sim.js`、`node test/hualien-checks.js`、`node test/edms-fileno.js`、`node test/unit.js`。
+   - 每次修改後優先執行平行快速總檢：`node test/fast-check.js`（平行跑完 `akai-redteam.js`、`edms-memo-sim.js`、`hualien-checks.js`、`edms-fileno.js`、`unit.js` 與單校殘留掃描）；避免把 5 個以上步驟與打包指令塞進同一條長指令串，以免超過 10 秒掉進背景或遇重啟中斷。
    - 改到打包／權限／公版檔案時，必跑 `tools/build-store-zip.ps1` 並確認 `Audit : PASS` 與 `EXTENSION_AUDIT_ZERO_RESIDUALS`。
 9. **阿凱式對稱性與行為模擬自診（防重複盲點）**
    - **改定位必全掃讀寫判空**：凡修改欄位或視窗定位邏輯（如 `findSignContentTarget`、`fileFrame`、`sendNextFrame`），必同步檢查所有相關函式（偵測、判空、覆蓋確認、寫入、清除）。

@@ -797,44 +797,13 @@
       : ((document.getElementById('content_title') || document.getElementById('news_title_input') || form.title || {}).value || '').trim();
     if ((curTitle || existing > 0) &&
       !window.confirm('表單上已經有內容，要用公文內容覆蓋嗎？')) return;
-    // 校網公開發布前二次安全檢核：8 大類敏感詞＋非公開用語（純本機、零外傳）
+    // 校網公開發布前二次安全檢核：8 大類敏感詞＋非公開用語＋30 分鐘同標題防重複（純本機、零外傳）
     const pubHtml = currentHtml();
-    const pubText = (() => {
-      try {
-        const doc = new DOMParser().parseFromString(pubHtml, 'text/html');
-        return (doc && doc.body && doc.body.textContent) || '';
-      } catch (e) { return ''; }
-    })();
+    const pubText = extractPlainText(pubHtml);
     const attNames = state.attachments.filter((x) => x.include).map((x) => `${x.name || ''} ${x.file ? x.file.name : ''}`).join(' ');
     const pubSample = `${title} ${pubText} ${attNames}`;
-    if (globalThis.HLSensitiveReview && typeof globalThis.HLSensitiveReview.checkPublicRisk === 'function'
-      && globalThis.HLSensitiveReview.checkPublicRisk(pubSample)) {
-      const hits = typeof globalThis.HLSensitiveReview.findPublicRiskHits === 'function'
-        ? globalThis.HLSensitiveReview.findPublicRiskHits(pubSample) : [];
-      const hitLine = hits.length ? `\n命中字詞：${hits.join('、')}` : '';
-      const okPub = window.confirm(`⚠ 公開範圍安全提醒：偵測到可能涉及敏感、個資或非公開字樣。${hitLine}\n\n校網為公開頁面（若為反毒品宣導、防災演練等一般公告請自行確認），確定要繼續帶入表單嗎？按「取消」最安全。`);
-      if (!okPub) return;
-    }
-    // 30 分鐘內同標題防重複發文提醒（純本機 SHA-256 摘要，不儲存明文標題）
-    const titleHash = await (async () => {
-      try {
-        if (!crypto || !crypto.subtle) return '';
-        const normT = title.normalize('NFKC').replace(/[\s\u200B\uFEFF]/g, '');
-        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normT));
-        return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
-      } catch (e) { return ''; }
-    })();
-    if (titleHash && hasChromeStorage) {
-      try {
-        const r = await chrome.storage.local.get('hlRecentPosts');
-        const list = Array.isArray(r && r.hlRecentPosts) ? r.hlRecentPosts : [];
-        const recent = list.filter((x) => x && x.id && Date.now() - Number(x.at) < 1800000);
-        if (recent.some((x) => x.id === titleHash)) {
-          const okDup = window.confirm('⚠ 防重複公告提醒：30 分鐘內已在此電腦送出過相同標題的公告，請先確認校網是否已發布。\n\n確定仍要繼續帶入嗎？');
-          if (!okDup) return;
-        }
-      } catch (e) { /* ignore */ }
-    }
+    const titleHash = await computeTitleHash(title);
+    if (!(await confirmPublicGuards(pubSample, titleHash))) return;
 
     filling = true;
     ui.fill.disabled = true;
@@ -938,21 +907,7 @@
       }
       if (state) state.filledOk = true;
       // 僅在真人按下校網原生送出鍵時，記錄標題 SHA-256 摘要 30 分鐘供防重複發文提醒
-      if (titleHash && hasChromeStorage && form) {
-        if (form._hlDupTrack) form.removeEventListener('submit', form._hlDupTrack, true);
-        const dupTrack = (ev) => {
-          if (!ev.isTrusted) return;
-          const now = Date.now();
-          chrome.storage.local.get('hlRecentPosts').then((r) => {
-            const list = Array.isArray(r && r.hlRecentPosts) ? r.hlRecentPosts : [];
-            const recent = list.filter((x) => x && x.id && now - Number(x.at) < 1800000 && x.id !== titleHash);
-            recent.push({ id: titleHash, at: now });
-            chrome.storage.local.set({ hlRecentPosts: recent.slice(-20) }).catch(() => {});
-          }).catch(() => {});
-        };
-        form._hlDupTrack = dupTrack;
-        form.addEventListener('submit', dupTrack, true);
-      }
+      bindDupSubmitTracker(titleHash);
       window.scrollTo({ top: Math.max(0, form.getBoundingClientRect().top + window.scrollY - 80), behavior: 'smooth' });
       toast(`已填好：標題、內文、${ui.tag.value ? '標籤「' + ui.tag.value + '」、' : ''}${dt.files.length} 個附檔、下架時間。\n請確認「文章分類」與內容，沒問題再按下方「儲存」（小幫手不會自動發布）。`);
     } catch (err) {
@@ -966,6 +921,84 @@
     }
   });
 
+  // 共用安全閘門：純文字抽取、標題 SHA-256 摘要、敏感／非公開二次確認、30 分鐘防重複發文追蹤
+  const extractPlainText = (rawHtml) => {
+    try {
+      const doc = new DOMParser().parseFromString(String(rawHtml || ''), 'text/html');
+      return (doc && doc.body && doc.body.textContent) || '';
+    } catch (e) { return ''; }
+  };
+  const computeTitleHash = async (rawTitle) => {
+    try {
+      if (!crypto || !crypto.subtle) return '';
+      const normT = String(rawTitle || '').normalize('NFKC').replace(/[\s\u200B\uFEFF]/g, '');
+      const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normT));
+      return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { return ''; }
+  };
+  const confirmPublicGuards = async (pubSample, titleHash) => {
+    if (globalThis.HLSensitiveReview && typeof globalThis.HLSensitiveReview.checkPublicRisk === 'function'
+      && globalThis.HLSensitiveReview.checkPublicRisk(pubSample)) {
+      const hits = typeof globalThis.HLSensitiveReview.findPublicRiskHits === 'function'
+        ? globalThis.HLSensitiveReview.findPublicRiskHits(pubSample) : [];
+      const hitLine = hits.length ? `\n命中字詞：${hits.join('、')}` : '';
+      const okPub = window.confirm(`⚠ 公開範圍安全提醒：偵測到可能涉及敏感、個資或非公開字樣。${hitLine}\n\n校網為公開頁面（若為反毒品宣導、防災演練等一般公告請自行確認），確定要繼續帶入表單嗎？按「取消」最安全。`);
+      if (!okPub) return false;
+    }
+    if (titleHash && hasChromeStorage) {
+      try {
+        const r = await chrome.storage.local.get('hlRecentPosts');
+        const list = Array.isArray(r && r.hlRecentPosts) ? r.hlRecentPosts : [];
+        const recent = list.filter((x) => x && x.id && Date.now() - Number(x.at) < 1800000);
+        if (recent.some((x) => x.id === titleHash)) {
+          const okDup = window.confirm('⚠ 防重複公告提醒：30 分鐘內已在此電腦送出過相同標題的公告，請先確認校網是否已發布。\n\n確定仍要繼續帶入嗎？');
+          if (!okDup) return false;
+        }
+      } catch (e) { /* ignore */ }
+    }
+    return true;
+  };
+  const bindDupSubmitTracker = (titleHash) => {
+    if (!titleHash || !hasChromeStorage || !form) return;
+    if (form._hlDupTrack) form.removeEventListener('submit', form._hlDupTrack, true);
+    const dupTrack = (ev) => {
+      if (!ev.isTrusted) return;
+      const now = Date.now();
+      chrome.storage.local.get('hlRecentPosts').then((r) => {
+        const list = Array.isArray(r && r.hlRecentPosts) ? r.hlRecentPosts : [];
+        const recent = list.filter((x) => x && x.id && now - Number(x.at) < 1800000 && x.id !== titleHash);
+        recent.push({ id: titleHash, at: now });
+        chrome.storage.local.set({ hlRecentPosts: recent.slice(-20) }).catch(() => {});
+      }).catch(() => {});
+    };
+    form._hlDupTrack = dupTrack;
+    form.addEventListener('submit', dupTrack, true);
+  };
+  const applyHlcNewsDraft = async (draft, successMsg) => {
+    const draftTitle = String((draft && draft.title) || '').trim();
+    const draftHtml = String((draft && draft.html) || '');
+    const t = document.getElementById('content_title') || document.getElementById('news_title_input');
+    const existing = IS_NSS ? NSS.editorTextLength(document) : await askEditorLength();
+    const curTitle = String((t && t.value) || '').trim();
+    if ((curTitle || existing > 0) && !window.confirm('表單上已經有內容，要用處務公告草稿覆蓋嗎？')) {
+      return;
+    }
+    const pubSample = `${draftTitle} ${extractPlainText(draftHtml)}`;
+    const titleHash = await computeTitleHash(draftTitle);
+    if (!(await confirmPublicGuards(pubSample, titleHash))) return;
+    if (t && draftTitle) {
+      t.value = draftTitle;
+      t.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    try {
+      await fillEditor(draftHtml, '');
+      bindDupSubmitTracker(titleHash);
+      toast(successMsg);
+    } catch (err) {
+      toast('帶入處務公告內容失敗：' + String((err && err.message) || err));
+    }
+  };
+
   // ---------- 從公文系統「📤 送校網」接手 ----------
   const hasRuntime = typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage;
   function consumeHandoffIfNeeded() {
@@ -978,17 +1011,10 @@
         if (!draft || (draft.ts && Date.now() - draft.ts > 10 * 60 * 1000)) {
           return toast('處務公告草稿已過期，請回原公告頁再按一次「📤 送校網草稿」。');
         }
-        const t = document.getElementById('content_title') || document.getElementById('news_title_input');
-        if (t && draft.title) {
-          t.value = draft.title;
-          t.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        try {
-          await fillEditor(draft.html || '', '');
-          toast('已帶入「花蓮縣教育處處務公告」無障礙草稿（標題與內文／附件連結）。\n請確認「文章分類」與內容後自行按下「儲存／發布」（小幫手不會自動發布）。');
-        } catch (err) {
-          toast('帶入處務公告內容失敗：' + String((err && err.message) || err));
-        }
+        await applyHlcNewsDraft(
+          draft,
+          '已帶入「花蓮縣教育處處務公告」無障礙草稿（標題與內文／附件連結）。\n請確認「文章分類」與內容後自行按下「儲存／發布」（小幫手不會自動發布）。'
+        );
       }, () => {});
     } else if (pendingOpenHash || /gongwen-open/.test(location.hash)) {
       pendingOpenHash = false;
@@ -1027,16 +1053,10 @@
         const t = document.getElementById('content_title') || document.getElementById('news_title_input');
         if (t && String(t.value || '').trim()) return;
         await chrome.storage.local.remove('hlcNewsDraft').catch(() => {});
-        if (t && draft.title) {
-          t.value = draft.title;
-          t.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        try {
-          await fillEditor(draft.html || '', '');
-          toast('已接續帶入剛剛從「花蓮縣教育處處務公告」送來的無障礙草稿。\n請確認「文章分類」與內容後自行按下「儲存／發布」（小幫手不會自動發布）。');
-        } catch (err) {
-          toast('帶入處務公告內容失敗：' + String((err && err.message) || err));
-        }
+        await applyHlcNewsDraft(
+          draft,
+          '已接續帶入剛剛從「花蓮縣教育處處務公告」送來的無障礙草稿。\n請確認「文章分類」與內容後自行按下「儲存／發布」（小幫手不會自動發布）。'
+        );
       }, () => {});
     }
   }

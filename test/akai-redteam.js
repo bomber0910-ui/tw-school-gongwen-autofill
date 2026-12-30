@@ -23,11 +23,14 @@ const R = globalThis.HLSensitiveReview;
 const mustHoldCases = [
   { name: '密等冒號密', text: '密等：密\n主旨：測試公文內容', expectHit: '密等標記' },
   { name: '密等及解密條件', text: '密等及解密條件或保密期限：密\n主旨：測試', expectHit: '密等標記' },
+  { name: '單獨密等及解密條件', text: '密等及解密條件：密\n主旨：測試', expectHit: '密等標記' },
   { name: '保密期限冒號密', text: '保密期限：密\n主旨：測試', expectHit: '密等標記' },
   { name: '密別冒號密', text: '密別：密\n主旨：測試', expectHit: '密等標記' },
   { name: '限閱標記', text: '主旨：本案限閱請妥慎處理', expectHit: '限閱' },
   { name: '密件標記', text: '密件\n主旨：測試公文', expectHit: '密件' },
   { name: '連字號手機', text: '主旨：請聯繫 0912-345-678 確認', expectHit: '電話號碼', forbidRaw: '0912-345-678' },
+  { name: '國際加號手機', text: '主旨：請聯繫 +886-912-345-678 確認', expectHit: '電話號碼', forbidRaw: '912-345-678' },
+  { name: '國際純數字手機', text: '主旨：請聯繫 886912345678 確認', expectHit: '電話號碼', forbidRaw: '886912345678' },
   { name: '無連字號手機', text: '主旨：請聯繫 0987654321 確認', expectHit: '電話號碼', forbidRaw: '0987654321' },
   { name: '空白拆字手機', text: '主旨：請聯繫 0912 345 678 確認', expectHit: '電話號碼', forbidRaw: '0912345678' },
   { name: '全形身分證字號', text: '主旨：個資測試 Ａ１２３４５６７８９', expectHit: '身分證字號', forbidRaw: 'A123456789' },
@@ -69,6 +72,15 @@ for (const c of mustHoldCases) {
   assert.ok(hits.includes('不得公開'), `[紅隊] 混合多風險時必須優先列出「不得公開」，實際：${hits.join('、')}`);
 }
 
+// inspect() 與 checkPublicRisk() 非公開用語一致性檢查
+for (const np of [
+  '主旨：本表不得公開，請依說明辦理',
+  '主旨：檢送學生戶籍資料供參',
+  '主旨：本案限校內參閱',
+]) {
+  assert.strictEqual(R.inspect(np).key, 'hold', `[紅隊] inspect() 必須攔下非公開用語：${np}`);
+}
+
 // 一般公開公告不應誤攔
 for (const safe of [
   '本縣辦理 115 學年度教師專業成長研習，歡迎各校教師報名參加。',
@@ -105,9 +117,14 @@ async function testLocalAi() {
     });
     const r1 = await AI.suggestDraft({ title: '密等：密 測試公文' });
     const r2 = await AI.suggestDraft({ title: '請聯繫 0912-345-678 確認' });
+    const r3 = await AI.suggestDraft({ title: '本表不得公開，請依說明辦理' });
+    const r4 = await AI.suggestDraft({ title: '檢送學生戶籍資料' });
     assert.strictEqual(r1.blocked, true, '[紅隊] local-ai 必須擋下密等：密');
     assert.strictEqual(r2.blocked, true, '[紅隊] local-ai 必須擋下連字號手機');
-    assert.strictEqual(createCalls, 0, '[紅隊] 敏感件絕不可呼叫 LanguageModel.create()');
+    assert.strictEqual(r3.blocked, true, '[紅隊] local-ai 必須擋下非公開用語（不得公開）');
+    assert.ok(r3.error.includes('不得公開'), '[紅隊] local-ai 擋下非公開用語時應列出命中字詞');
+    assert.strictEqual(r4.blocked, true, '[紅隊] local-ai 必須擋下戶籍非公開用語');
+    assert.strictEqual(createCalls, 0, '[紅隊] 敏感／非公開件絕不可呼叫 LanguageModel.create()');
   }
 
   // 2b. 正常公文呼叫後必須 destroy session
@@ -171,6 +188,14 @@ async function testLocalAi() {
 }
 
 testLocalAi().then(() => {
+  // ---------- 4. panel.js 處務公告草稿與手動填入共用安全閘門對稱性 ----------
+  const panelSrc = fs.readFileSync(path.join(EXT, 'panel.js'), 'utf8');
+  const applyCalls = (panelSrc.match(/await applyHlcNewsDraft\(/g) || []).length;
+  const guardCalls = (panelSrc.match(/await confirmPublicGuards\(/g) || []).length;
+  assert.strictEqual(applyCalls, 2, `[紅隊] panel.js 兩條 hlcNewsDraft 接手路徑都必須呼叫 applyHlcNewsDraft()，實際 ${applyCalls}`);
+  assert.strictEqual(guardCalls, 2, `[紅隊] panel.js 手動填入與 hlcNewsDraft 都必須呼叫 confirmPublicGuards()，實際 ${guardCalls}`);
+  assert.ok(/const applyHlcNewsDraft = async[\s\S]*?confirmPublicGuards\(pubSample, titleHash\)[\s\S]*?bindDupSubmitTracker\(titleHash\)/.test(panelSrc),
+    '[紅隊] applyHlcNewsDraft 必須包含覆蓋確認、confirmPublicGuards 與 bindDupSubmitTracker');
   console.log(`AKAI_REDTEAM_PASSED (${mustHoldCases.length} sensitive cases + AI mock + symmetry scan)`);
 }).catch((err) => {
   console.error('AKAI_REDTEAM_FAILED:', err);

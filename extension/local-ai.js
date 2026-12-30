@@ -78,8 +78,11 @@
     if (!enabled()) return disabled;
     const joined = `${title}\n${summary}`.trim();
     const R = root.HLSensitiveReview;
-    if (!R || R.restricted(joined) || R.risk(joined)) {
-      return { ok: false, blocked: true, error: '偵測到密件、限閱、急件或敏感／個資字樣，已停用本地 AI，請人工處理。' };
+    const blocked = !R || (typeof R.checkPublicRisk === 'function' ? R.checkPublicRisk(joined) : (R.restricted(joined) || R.risk(joined)));
+    if (blocked) {
+      const hits = R && typeof R.findPublicRiskHits === 'function' ? R.findPublicRiskHits(joined) : [];
+      const tip = hits.length ? `（命中：${hits.join('、')}）` : '';
+      return { ok: false, blocked: true, error: `偵測到密件、限閱、敏感、個資或非公開字樣${tip}，已停用本地 AI，請人工處理。` };
     }
     if (!joined) return { ok: false, error: '讀不到公文主旨文字，請先手動選用範本。' };
     const status = await checkAvailability();

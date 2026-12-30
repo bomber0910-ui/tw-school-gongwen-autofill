@@ -175,6 +175,7 @@ function createEditorEnv(innerHtml) {
   assert.ok(envMulti.doc.getElementById('擬辦').innerHTML.startsWith('擬辦：'), '情境7b：多行 HTML 寫入花蓮三段式便簽必須保留「擬辦：」前綴');
 
   console.log('EDMS_MEMO_SIM_PASSED (7/7 behavioral scenarios)');
+  process.exit(0);
 })().catch((err) => {
   console.error('EDMS_MEMO_SIM_FAILED:', err);
   process.exit(1);
