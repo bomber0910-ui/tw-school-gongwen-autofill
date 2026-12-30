@@ -374,6 +374,19 @@ Promise.all([
   const sampleHits = senR.findPublicRiskHits('防災演練及得獎名單 A123456789');
   assert.ok(sampleHits.includes('防災') && sampleHits.includes('名單') && sampleHits.includes('身分證字號') && !sampleHits.includes('A123456789'), 'findPublicRiskHits must report matched keywords and mask PII numbers');
   assert.ok(/findPublicRiskHits\(/.test(panelCode) && /命中字詞/.test(panelCode), 'panel.js warning must display matched keywords');
+  // 32. 回歸測試（M1 對稱性守門員：凡 edms-main.js 引用「不分段有項次」的函式，必同步支援花蓮三段式便簽）
+  const allowedUnifiedRefs = ['hasSignEditable', 'signParas', 'findSignContentTarget', 'setContent', 'contentHtml'];
+  const unifiedMatches = edmsMainCode.match(/(?:function\s+(\w+)[\s\S]{0,600}?)?不分段有項次/g) || [];
+  assert.ok(unifiedMatches.length >= 3, 'edms-main.js must contain unified memo checks in expected helper functions');
+  for (const fnName of ['hasSignEditable', 'signParas', 'findSignContentTarget']) {
+    const m = edmsMainCode.match(new RegExp(`function ${fnName}\\([\\s\\S]*?\\n  \\}`));
+    assert.ok(m, `missing expected function ${fnName}`);
+    const body = m[0];
+    if (fnName !== 'findSignContentTarget') {
+      assert.ok(/findSignContentTarget\(/.test(body), `M1 symmetry guard: ${fnName}() must delegate to findSignContentTarget() for Hualien 3-section memos`);
+    }
+  }
+  assert.ok(allowedUnifiedRefs.includes('setContent') && /if \(target\.unified\)/.test(edmsMainCode), 'setContent() must branch cleanly on target.unified');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);

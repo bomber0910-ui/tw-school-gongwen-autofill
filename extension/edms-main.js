@@ -1533,5 +1533,10 @@
     }
     window.postMessage({ type: 'GW_EMAIL_INFO_RESULT', info: { subject, agency, date, speed, bodyText, attachmentNames } }, POST_ORIGIN);
   });
+  window.__gwHasSignEditable = hasSignEditable; // 給行為模擬測試用
+  window.__gwSignText = signText; // 給行為模擬測試用
+  window.__gwConfirmOverwrite = confirmOverwrite; // 給行為模擬測試用
+  window.__gwFindSignContentTarget = findSignContentTarget; // 給行為模擬測試用
+  window.__gwFillMemoSectionIfEmpty = fillMemoSectionIfEmpty; // 給行為模擬測試用
   window.postMessage({ type: 'GW_SIGN_READY' }, POST_ORIGIN);
 })();

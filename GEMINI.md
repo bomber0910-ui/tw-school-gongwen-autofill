@@ -1,15 +1,16 @@
-# 花蓮縣公文自動填入小幫手 — 專案規範與 8 條鐵律
+# 花蓮縣公文自動填入小幫手 — 專案規範與 9 條鐵律
 
-> 本檔為 `d:\Antigravity\hualien-Od-helper` 專屬永久規範。每次修改、打包、推送前**必須逐條自檢並盡全力主動找錯 Debug**，絕不再等外部老師抓蟲。
+> 本檔為 `d:\Antigravity\hualien-Od-helper`（**花蓮縣公版，統一 `https://*.hlc.edu.tw/*`**）專屬永久規範。每次修改、打包、推送前**必須逐條自檢並先用真實行為測試抓錯**，絕不再等外部老師抓蟲。
 
-## 每次改版／打包／推送前必檢「8 條鐵律」
+## 每次改版／打包／推送前必檢「9 條鐵律」
 
 1. **隱私政策與程式行為 100% 一致（言行合一）**
-   - 任何檔案只要存在外部 `postMessage`、外部網址、Native Host 或選配雲端行為，**即使預設關閉**，也必須在 `hualien/PRIVACY.md` 與設定頁如實揭露實際資料流向。
-   - 必須清楚區分「純淨商店版（`tools/build-store-zip.ps1`）」與「GitHub 封測選配功能」。
+   - 花蓮縣公版維持 **100% 瀏覽器本機執行、零外部上傳、無單校選項**（已移除 `flps-intake.js`、`flps-agent.cjs`、`flpsAI`）。
+   - `hualien/PRIVACY.md`、`extension/manifest.json` 與 `tools/build-store-zip.ps1` 必須完全一致；任何新增的儲存鍵（如 `hlRecentPosts`）只存必要摘要（如 SHA-256），不存明文敏感內容。
 2. **遵循行政院《使用生成式 AI 參考指引》**
    - 未經機關同意公開之資訊不得提供給雲端生成式 AI。
-   - 優先使用 Chrome 內建本地模型（Gemini Nano）；所有 AI／外送入口必須先過 `flps-review.js` 本機攔截，且敏感詞清單須涵蓋**法定全稱與校務簡稱**（如性別事件、性騷擾、性侵害、家庭暴力、兒童及少年保護、校安通報、輔導紀錄、特殊教育學生鑑定、中輟等）。
+   - 僅在瀏覽器支援時使用 Chrome 內建本地模型（Gemini Nano）；所有 AI 與校網公開發布前入口皆須先過 `sensitive-review.js` 8 大類敏感詞矩陣與 `checkPublicRisk()`。
+   - 新增敏感詞時，必同步測試「**法定全稱＋簡稱＋口語替代說法＋夾空白斷行**」，並在提醒訊息列出**命中字詞**（個資數字自動遮蔽）。
 3. **日期與文字解析必須跳過引用句、處理 `<br>` 與換行邊界**
    - 所有日曆／日期擷取（含 `parser.js` 與 `hlc-news.js`）必須逐句拆分，排除 `依據／字第／號函／函示／函知／函轉／發文日期／收文日期／奉核`。
    - 單句混寫引用日與活動日時，**寧可回傳 `null` 也絕不誤抓發文日**。
@@ -18,20 +19,22 @@
    - 「如擬」等同意判斷一律整句嚴格比對，排除否定與條件句（如「不同意」「不可」「礙難同意」「請修正後如擬」）。
    - 批次歸檔／傳送未收到明確成功回報時一律暫停、**絕不自動重送**。
    - 關鍵操作確認必須檢查 `e.isTrusted`，防止程式誤觸。
-5. **不亂猜別縣市／別處室預設值、零殘留**
-   - 禁用或殘留檢查：`debugger` 權限、`tycg.gov.tw`、`tyc.edu.tw`、`smes`、`ltes`、桃園商店 ID `mgngigfchifffeiajgekeeadcoglcfbe`。
+5. **不亂猜別縣市／單校預設值、零殘留**
+   - 禁用或殘留檢查：`debugger` 權限、`tycg.gov.tw`、`tyc.edu.tw`、`smes`、`ltes`、桃園商店 ID `mgngigfchifffeiajgekeeadcoglcfbe`、`豐裡`、`flps`、`llps`、`校務站`。
    - `edition.js` `convertHost` 與 `native/install-converter.ps1` `$name` 必須完全一致（`tw.edu.hualien.gw_convert`）。
    - 找不到處室編號時不得猜 `department_id=2`；`isMainDocName` 一律搭配 `.pdf` 副檔名檢查。
 6. **最小權限、防禦性程式與 Null 安全**
    - 權限維持 `["storage", "downloads", "nativeMessaging"]`（零 `debugger`）。
-   - 任何跨環境檔案（如 `local-ai.js`、`flps-review.js`）存取 `addEventListener` / DOM API 前必先做存在性判斷。
+   - 任何跨環境檔案存取 `addEventListener` / DOM API 前必先做存在性判斷。
    - 讀取 `rtbcPIN_CODE` / `rtbcCASE_NO` / `RadButtonOK` 必做 null 安全防呆。
-   - 選配開關（如 `flpsAI`）必須獨立命名、預設 `false`、背景 Service Worker 雙重驗證、匯出設定時自動剔除。
+   - 找不到目標寫入欄位（如花蓮三段式「擬辦」）時**必須安全停下提醒**，絕不退而覆蓋「主旨」或「說明」。
 7. **用語規範與去識別化**
    - 正式名稱固定為「**花蓮縣公文自動填入小幫手**」。
    - 面向使用者的 UI、文件、截圖與通知，一律禁用「戰情室／戰情」「承辦」「系統管理員／管理員」。
    - 嚴禁提交真實公文主旨、文號、學校內網截圖或個人信箱。
 8. **強制驗證閘門（先自己抓錯再交付）**
-   - 每次修改後必跑：`node --check extension/*.js`（含 `native/flps-agent.cjs`）、`node test/hualien-checks.js`、`node test/unit.js` 及受影響模組測試。
-   - 改到商店打包相關檔案時，必跑 `tools/build-store-zip.ps1` 並確認 `Audit : PASS`。
-   - 對任何宣稱「沒問題」的功能，主動用**反例／極端值／缺欄／登出／否定句**自測一遍再回報。
+   - 每次修改後必跑：`node --check extension/*.js`、`node test/edms-memo-sim.js`、`node test/hualien-checks.js`、`node test/edms-fileno.js`、`node test/unit.js`。
+   - 改到打包／權限／公版檔案時，必跑 `tools/build-store-zip.ps1` 並確認 `Audit : PASS` 與 `EXTENSION_AUDIT_ZERO_RESIDUALS`。
+9. **阿凱式對稱性與行為模擬自診（防重複盲點）**
+   - **改定位必全掃讀寫判空**：凡修改欄位或視窗定位邏輯（如 `findSignContentTarget`、`fileFrame`、`sendNextFrame`），必同步檢查所有相關函式（偵測、判空、覆蓋確認、寫入、清除）。
+   - **能模擬行為就絕不只寫字串斷言**：對 DOM、CKEditor、分類／敏感詞邏輯，優先在 `test/edms-memo-sim.js` 或單元測試中以假 DOM／反例資料**實際執行**並驗證結果。
