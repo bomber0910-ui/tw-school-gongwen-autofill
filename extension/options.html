@@ -424,7 +424,7 @@ a.theme-btn { text-decoration: none; display: inline-flex; align-items: center; 
 
       <section class="card" id="sec-io" aria-labelledby="h-io">
         <h2 id="h-io"><span class="no">4</span>快速套用、備份與分享（選用）</h2>
-        <p class="hint">各組組長可點下方一鍵套用對應職稱與常用擬辦範本（保留貴校校網網址）；處室主任的範例會放進上面的「我的會辦／核稿意見」，不會換掉您的擬辦範本；也能「匯出設定檔」分享給同校同事或換電腦一鍵匯入。</p>
+        <p class="hint">校長、各組組長可點下方一鍵套用對應職稱與常用範本（保留貴校校網網址）；校長免填檔號，校長與處室主任的範例會放進上面的「我的會辦／核稿意見」，不會換掉您的擬辦範本；也能「匯出設定檔」分享給同校同事或換電腦一鍵匯入。</p>
         <div class="row-act">
           <button class="btn" type="button" id="apply-chief" hidden>⚡ 一鍵套用資訊組長範例</button>
           <button class="btn" type="button" data-role-preset="teaching">📚 教學組長範例</button>
@@ -432,7 +432,8 @@ a.theme-btn { text-decoration: none; display: inline-flex; align-items: center; 
           <button class="btn" type="button" data-role-preset="general">🏢 事務組長範例</button>
           <button class="btn" type="button" data-role-preset="counseling">💛 輔導組長範例</button>
         </div>
-        <div class="row-act" aria-label="各處室主任一鍵範例">
+        <div class="row-act" aria-label="校長與各處室主任一鍵範例">
+          <button class="btn ghost" type="button" data-director-preset="principal">🏫 校長</button>
           <button class="btn ghost" type="button" data-director-preset="acad_dir">🎓 教務主任</button>
           <button class="btn ghost" type="button" data-director-preset="stud_dir">🧭 學務主任</button>
           <button class="btn ghost" type="button" data-director-preset="gen_dir">🏗 總務主任</button>
@@ -475,7 +476,7 @@ a.theme-btn { text-decoration: none; display: inline-flex; align-items: center; 
         <h2 style="font-size:var(--fs-md)">完成度</h2>
         <ul class="check" id="check">
           <li data-k="me">填好職稱</li>
-          <li data-k="cls">至少一個檔號</li>
+          <li data-k="cls">至少一個檔號（校長／免歸檔可略過）</li>
           <li data-k="tpl">至少一個擬辦範本</li>
           <li data-k="url">貴校校網網址（送校網用・選填）</li>
         </ul>

@@ -477,9 +477,11 @@
   function refreshSide() {
     const curUrl = String((cfg && cfg.createUrl) || '').trim();
     const hasValidUrl = !!(curUrl && normalizeCreateUrl(curUrl)) || !!(autoCreateUrl || ED.defaultCreateUrl);
+    const isPrincipal = cfg.office === '校長室' || /校長/.test(cfg.title);
+    const rvOn = !!(cfg.reviewTemplates && cfg.reviewTemplates.on);
     const ok = {
       me: !!cfg.title.trim(),
-      cls: cfg.classes.some((c) => /^\d{1,6}$/.test(c.cls)),
+      cls: isPrincipal || rvOn || cfg.classes.some((c) => /^\d{1,6}$/.test(c.cls)),
       tpl: cfg.templates.some((t) => t.label.trim() && String(t.text || '').trim()),
       url: hasValidUrl,
     };
@@ -820,7 +822,8 @@
     if (v.createUrl && !normalizeCreateUrl(v.createUrl)) return bad('#create-url', '校網網址格式不對：請貼上花蓮縣學校網址（例如 https://貴校網址/modules/tadnews/post.php），或先留空');
     const clsInputs = [...document.querySelectorAll('#cls-list .cls-row input:first-of-type')];
     const rvOn = !!(v.reviewTemplates && v.reviewTemplates.on);
-    if (!v.classes.length && !rvOn) return bad(clsInputs[0] || '#add-cls', '請至少填一個檔號（只收受會公文、用不到檔號的話，打開下面的「我的會辦／核稿意見」就可以不填）');
+    const isPrincipal = v.office === '校長室' || /校長/.test(v.title);
+    if (!v.classes.length && !rvOn && !isPrincipal) return bad(clsInputs[0] || '#add-cls', '請至少填一個檔號（校長或只收受會公文、用不到檔號的話，可直接略過）');
     for (let i = 0; i < cfg.classes.length; i++) {
       const c = cfg.classes[i].cls.trim();
       if (c && !/^\d{1,6}$/.test(c)) return bad(document.querySelectorAll('#cls-list .cls-row')[i].querySelector('input'), `檔號「${c}」只能是數字`);
@@ -1219,6 +1222,20 @@
   };
   // 處室主任範例：會辦（co）、核稿（check）兩組，套用時放進「我的會辦／核稿意見」，不動擬辦範本
   const DIRECTOR_PRESETS = {
+    principal: {
+      office: '校長室',
+      title: '校長',
+      co: [
+        { label: '敬悉', text: '敬悉', level: '第一層決行' },
+      ],
+      check: [
+        { label: '如擬', text: '如擬', level: '第一層決行' },
+        { label: '閱', text: '閱', level: '第一層決行' },
+        { label: '同意辦理', text: '同意辦理', level: '第一層決行' },
+        { label: '請修正後再陳', text: '請修正後再陳', level: '第一層決行' },
+        { label: '如擬，請確實依規定辦理', text: '如擬，請確實依規定辦理', level: '第一層決行' },
+      ],
+    },
     acad_dir: {
       office: '教務處', title: '教務主任',
       co: [
@@ -1317,7 +1334,8 @@
       } else cfg.reviewTemplates = next;
       renderAll();
       touch();
-      setMsg(`已套用「${p.title}」範例：${keep ? `您改過的意見都留著，另外補上 ${added} 個` : `${added} 個意見放`}在「我的會辦／核稿意見」，擬辦範本沒有動。確認檔號後按「💾 儲存並套用」即可！`, 'ok');
+      const clsTip = p.office === '校長室' ? '校長免填檔號，直接按「💾 儲存並套用」即可！' : '確認檔號後按「💾 儲存並套用」即可！';
+      setMsg(`已套用「${p.title}」範例：${keep ? `您改過的意見都留著，另外補上 ${added} 個` : `${added} 個意見放`}在「我的會辦／核稿意見」，擬辦範本沒有動。${clsTip}`, 'ok');
     });
   });
   document.querySelectorAll('[data-role-preset]').forEach((btn) => {

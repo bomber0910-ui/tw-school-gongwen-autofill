@@ -267,7 +267,7 @@ assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up
 assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
 
 // 19. 回歸測試（v0.5.4 整合豐裡 AI 與安全強化：flpsAI 預設關閉、allowFlps 背景雙重鎖、匯出隔離、即時銷毀 session）
-assert.strictEqual(manifest.version, '0.5.5', 'manifest.json version must be 0.5.5');
+assert.strictEqual(manifest.version, '0.5.6', 'manifest.json version must be 0.5.6');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-review.js')), 'missing flps-review.js');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-intake.js')), 'missing flps-intake.js');
 require(path.join(EXT, 'flps-review.js'));
@@ -313,6 +313,11 @@ Promise.all([
   assert.ok(/function findFileFrameDeep\(/.test(edmsMainCode) && /isFileNoDoc\(/.test(edmsMainCode), 'edms-main.js must recursively detect RadGrid file-number popup');
   assert.ok(/if \(i\)\s*\{\s*i\.value = caseNo;/.test(edmsMainCode), 'edms-main.js must null-check rtbcCASE_NO');
   assert.ok(/找不到檔號設定視窗的「確定」按鈕/.test(edmsMainCode), 'edms-main.js must provide fallback OK button lookup');
+  // 22. 回歸測試（校長角色：免填檔號即可儲存＋快速套用內建校長範例）
+  const optHtmlCode = fs.readFileSync(path.join(EXT, 'options.html'), 'utf8');
+  assert.ok(/data-director-preset="principal"/.test(optHtmlCode), 'options.html must provide principal quick preset button');
+  assert.ok(/principal:\s*\{[\s\S]{0,80}office:\s*'校長室'/.test(optionsCode), 'options.js DIRECTOR_PRESETS must include principal');
+  assert.ok(/const isPrincipal = v\.office === '校長室' \|\| \/校長\/\.test\(v\.title\);[\s\S]{0,120}!isPrincipal/.test(optionsCode), 'options.js validate() must allow principal without filing codes');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);
