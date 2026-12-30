@@ -267,7 +267,7 @@ assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up
 assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
 
 // 19. 回歸測試（v0.5.4 整合豐裡 AI 與安全強化：flpsAI 預設關閉、allowFlps 背景雙重鎖、匯出隔離、即時銷毀 session）
-assert.strictEqual(manifest.version, '0.5.11', 'manifest.json version must be 0.5.11');
+assert.strictEqual(manifest.version, '0.5.12', 'manifest.json version must be 0.5.12');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-review.js')), 'missing flps-review.js');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-intake.js')), 'missing flps-intake.js');
 require(path.join(EXT, 'flps-review.js'));
@@ -352,6 +352,18 @@ Promise.all([
   assert.ok(/function isPrincipalProfile\(\)/.test(edmsCode) && /const principalOnly = isPrincipal && hasReview;/.test(edmsCode), 'edms.js must compute principalOnly mode');
   assert.ok(/決行意見（自動填入意見欄）/.test(edmsCode) && /<div class="rv-group">決行意見<\/div>/.test(edmsCode), 'edms.js must rename label to 決行意見 for principal');
   assert.ok(/const isPrincipalCfg =/.test(optionsCode) && /'我的決行意見'/.test(optionsCode) && /rv\.check = \[\]/.test(optionsCode), 'options.js must show only 決行意見 and auto-merge legacy check items for principal');
+  // 29. 回歸測試（v0.5.12 最嚴謹 8 大類學校敏感詞矩陣：寧可誤攔，不可漏攔）
+  globalThis.GW_UI_BUTTONS = { flps: true };
+  for (const kw of [
+    '學生自我傷害', '教師考核會', '學生名單', '性別平等教育委員會會議紀錄',
+    '自傷', '自殺', '體罰', '不當管教', 'IEP', '個別化教育計畫', '低收入戶',
+    '成績考核會', '教評會', '教師評審委員會', '懲處', '解聘', '職場霸凌',
+    '政風', '法院', '地檢署', '審計', '媒體', '診斷證明', '銀行帳號', '清冊',
+    '學 生 名 單', '性 別 平 等 教 育 委 員 會', '底價', '評選委員', '群聚', '停班停課', '毒品',
+  ]) {
+    assert.strictEqual(flpsR.inspect(`主旨：有關${kw}事項。`).key, 'hold', `flps-review must hold strict sensitive keyword: ${kw}`);
+  }
+  assert.strictEqual(flpsR.inspect('主旨：召開本縣教師專業成長研習會議。說明：請準時出席。').key, 'meeting', 'ordinary public workshop must still classify as meeting');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);
