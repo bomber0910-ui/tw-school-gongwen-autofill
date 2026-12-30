@@ -807,9 +807,13 @@
       } catch (e) { return ''; }
     })();
     const attNames = state.attachments.filter((x) => x.include).map((x) => `${x.name || ''} ${x.file ? x.file.name : ''}`).join(' ');
+    const pubSample = `${title} ${pubText} ${attNames}`;
     if (globalThis.HLSensitiveReview && typeof globalThis.HLSensitiveReview.checkPublicRisk === 'function'
-      && globalThis.HLSensitiveReview.checkPublicRisk(`${title} ${pubText} ${attNames}`)) {
-      const okPub = window.confirm('⚠ 公開範圍安全提醒：偵測到可能涉及敏感、個資或「不得公開／內部使用／禁止轉載／名單」等字樣。\n\n校網為公開頁面，確定要繼續帶入表單嗎？（按「取消」最安全，請先人工核對後再決定）');
+      && globalThis.HLSensitiveReview.checkPublicRisk(pubSample)) {
+      const hits = typeof globalThis.HLSensitiveReview.findPublicRiskHits === 'function'
+        ? globalThis.HLSensitiveReview.findPublicRiskHits(pubSample) : [];
+      const hitLine = hits.length ? `\n命中字詞：${hits.join('、')}` : '';
+      const okPub = window.confirm(`⚠ 公開範圍安全提醒：偵測到可能涉及敏感、個資或非公開字樣。${hitLine}\n\n校網為公開頁面（若為反毒品宣導、防災演練等一般公告請自行確認），確定要繼續帶入表單嗎？按「取消」最安全。`);
       if (!okPub) return;
     }
     // 30 分鐘內同標題防重複發文提醒（純本機 SHA-256 摘要，不儲存明文標題）

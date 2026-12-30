@@ -267,7 +267,7 @@ assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up
 assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
 
 // 19. 回歸測試（v0.5.13 花蓮縣公版收斂：移除豐裡專屬選項與單校網址、保留 sensitive-review.js 常駐安全防護）
-assert.strictEqual(manifest.version, '0.5.14', 'manifest.json version must be 0.5.14');
+assert.strictEqual(manifest.version, '0.5.15', 'manifest.json version must be 0.5.15');
 assert.ok(fs.existsSync(path.join(EXT, 'sensitive-review.js')), 'missing sensitive-review.js');
 assert.ok(!fs.existsSync(path.join(EXT, 'flps-review.js')), 'flps-review.js must be renamed to sensitive-review.js');
 assert.ok(!fs.existsSync(path.join(EXT, 'flps-intake.js')), 'flps-intake.js must be removed from public county edition');
@@ -365,6 +365,15 @@ Promise.all([
   const postScript = manifest.content_scripts.find((c) => (c.matches || []).some((m) => m.includes('post.php')) && (c.js || []).includes('panel.js'));
   assert.ok(postScript && postScript.js.includes('sensitive-review.js'), 'manifest must load sensitive-review.js before panel.js on post.php');
   assert.ok(/checkPublicRisk\(/.test(panelCode) && /hlRecentPosts/.test(panelCode) && /SHA-256/.test(panelCode), 'panel.js must run public-risk check and SHA-256 30-min duplicate guard');
+  // 31. 回歸測試（阿凱老師 Issue #6 對 v0.5.10 / v0.5.14 檢核建議：三段式便簽防覆蓋、不退回主旨、補 10 詞、提示命中詞）
+  assert.ok(/function signParas\(\)[\s\S]{0,600}findSignContentTarget\(editable\)/.test(edmsMainCode), 'signParas() must inspect Hualien 3-section 擬辦 field so confirmOverwrite & aiDraft work');
+  assert.ok(!/findMemoSection\(editable,\s*'主旨'\)/.test(edmsMainCode.match(/function findSignContentTarget[\s\S]*?\n  \}/)[0]), 'findSignContentTarget must NOT fall back to 主旨');
+  for (const kw of ['性侵案件', '校安事件', '自殘', '輕生', '未成年懷孕', '保護令', '轉介輔導', '獎懲委員會', '情緒障礙', '監護權']) {
+    assert.strictEqual(senR.inspect(`主旨：有關${kw}事項。`).key, 'hold', `sensitive-review must hold Akai review keyword: ${kw}`);
+  }
+  const sampleHits = senR.findPublicRiskHits('防災演練及得獎名單 A123456789');
+  assert.ok(sampleHits.includes('防災') && sampleHits.includes('名單') && sampleHits.includes('身分證字號') && !sampleHits.includes('A123456789'), 'findPublicRiskHits must report matched keywords and mask PII numbers');
+  assert.ok(/findPublicRiskHits\(/.test(panelCode) && /命中字詞/.test(panelCode), 'panel.js warning must display matched keywords');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);

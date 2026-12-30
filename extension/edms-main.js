@@ -728,12 +728,21 @@
   const squash = (s) => String(s || '').replace(/[\s\u00a0\u200b-\u200d\ufeff]+/g, '');
   function signParas() {
     try {
-      const first = window.CKEDITOR.instances.editor1.editable().$.querySelector('[id="不分段有項次"]');
-      // 只看同一份便簽裡可以編輯的段落，畫面上別人寫的意見不算、也不能動到
-      return [...first.parentElement.children].filter((p) => p === first || (p.getAttribute('prngroup') === '不分段有項次' && p.getAttribute('contenteditable') === 'true'));
+      const editable = window.CKEDITOR.instances.editor1.editable();
+      const first = editable.$.querySelector('[id="不分段有項次"]');
+      if (first) {
+        // 只看同一份便簽裡可以編輯的段落，畫面上別人寫的意見不算、也不能動到
+        return [...first.parentElement.children].filter((p) => p === first || (p.getAttribute('prngroup') === '不分段有項次' && p.getAttribute('contenteditable') === 'true'));
+      }
+      // 花蓮三段式便簽：檢查實際要填的「擬辦」欄，避免誤判空白覆蓋既有內容或讓 aiDraft 防護失效
+      const target = findSignContentTarget(editable);
+      return (target && target.el && target.el.$) ? [target.el.$] : [];
     } catch (e) { return []; }
   }
-  const signText = () => squash(signParas().map((p) => p.textContent).join(''));
+  const signText = () => {
+    const raw = signParas().map((p) => p.textContent).join('');
+    return squash(raw.replace(/^\s*擬\s*辦\s*[：:]\s*/, ''));
+  };
   // 範本填好後的樣子：項次「一、」有時是樣式畫出來的、有時存成文字，兩種都算同一份
   function templateLooks(text) {
     if (!text.includes('\n')) return [squash(text)];
@@ -780,8 +789,7 @@
     if (unified) return { el: unified, unified: true };
     const ni = findMemoSection(editable, '擬辦');
     if (ni) return { el: ni, unified: false };
-    const zhu = findMemoSection(editable, '主旨');
-    if (zhu) return { el: zhu, unified: false };
+    // 找不到「擬辦」時寧可停下提醒，絕不退而覆蓋原本的「主旨」
     return null;
   }
   // 純本機讀取畫面上的來文欄位，供花蓮三段式便簽補填「主旨」與「說明」（絕不編造不存在的欄位）
@@ -831,7 +839,7 @@
     if (!e) throw new Error('找不到便簽編輯器');
     const editable = e.editable();
     const target = findSignContentTarget(editable);
-    if (!target || !target.el) throw new Error('便簽沒有內容欄位');
+    if (!target || !target.el) throw new Error('找不到便簽的「擬辦」內容欄位（為避免誤蓋主旨，已安全停止，請手動填入）');
     const el = target.el;
     e.focus();
     e.fire('saveSnapshot');
