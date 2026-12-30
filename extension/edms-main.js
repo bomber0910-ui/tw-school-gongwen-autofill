@@ -834,7 +834,8 @@
     const bad = check(evn, user);
     if (bad) throw new Error(bad);
     // PIN 只檢查有沒有被公文系統記住，擴充功能絕不填寫
-    if (!d.getElementById('rtbcPIN_CODE').value) throw new Error('憑證 PIN 碼沒有記住，請在視窗裡自己輸入後按確定');
+    const pinEl = d.getElementById('rtbcPIN_CODE');
+    if (!pinEl || !pinEl.value) throw new Error('憑證 PIN 碼沒有記住（或欄位尚未就緒），請在視窗裡自己輸入後按確定');
     // 「確定」按下後公文系統要開 localhost:61161 的簽章小視窗讀憑證卡；
     // 程式 .click() 代按（沒有真人點擊身分）會跳「初始化卡片及讀卡機等硬體發生錯誤(P11錯誤)」，
     // 花蓮版已移除 debugger 權限，不透過背景代按；維持框紅提示由使用者本人確認並手動按下「確定」。

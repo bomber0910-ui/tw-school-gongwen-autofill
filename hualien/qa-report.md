@@ -1,4 +1,4 @@
-# 花蓮縣學校版全系統健檢與 Debug 驗收報告（v0.4.1）
+# 花蓮縣學校版全系統健檢與 Debug 驗收報告（v0.4.2）
 
 > 檢核範圍：`d:\Antigravity\hualien-Od-helper`（`extension/`、`hualien/`、`test/`，本機未推送 GitHub）
 > 檢核日期：2026-12-29

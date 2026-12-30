@@ -599,7 +599,7 @@
     bar.id = 'gw-odis-updated';
     bar.className = 'gw-odis-updated';
     bar.setAttribute('role', 'status');
-    bar.innerHTML = `<div>🎉 <b>「公文自動填入小幫手」已成功更新至最新版 v${ver}！</b><br><span style="font-size:12.5px">近期亮點：決行「🗄 批次歸檔」支援一鍵展開最大筆數與續批提示（並修正憑證簽章中提前關窗）、存檔資料夾自選日期在前、窄螢幕「▤ 精簡模式」、純本機「✉ 轉寄 Email」。</span></div>
+    bar.innerHTML = `<div>🎉 <b>「花蓮縣公文自動填入小幫手」已成功更新至最新版 v${esc(ver)}！</b><br><span style="font-size:12.5px">近期亮點：決行「🗄 批次歸檔」支援一鍵展開最大筆數與續批提示（並修正憑證簽章中提前關窗）、存檔資料夾自選日期在前、窄螢幕「▤ 精簡模式」、純本機「✉ 轉寄 Email」。</span></div>
       <button type="button" aria-label="關閉更新通知">知道了 ✕</button>`;
     for (const ev of ['mousedown', 'mouseup', 'dblclick']) bar.addEventListener(ev, (e) => e.stopPropagation());
     bar.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); bar.remove(); });
@@ -1585,8 +1585,8 @@
     const hasAnyNote = cands.some((c) => !!(c.note || '').trim());
     const hasRuNi = cands.some((c) => isApprovedNote(c.note));
     const introHtml = hasAnyNote
-      ? `為確保安全，下方名單<b>預設全部不勾選</b>！請核對主管批示（<span class="gw-note-pill good">如擬</span> 綠標、<span class="gw-note-pill warn">悉／閱／請修正後如擬</span> 等其他批示黃標）後再勾選要歸檔的公文。系統會逐件依序送出，遇憑證視窗會自動暫停等您確認。`
-      : `為確保安全，下方名單<b>預設全部不勾選</b>！本頁清單未顯示主管批示欄，請直接核對主旨與決行時間後再勾選或按「全選」。系統會逐件依序送出，遇憑證視窗會自動暫停等您確認。`;
+      ? `為確保安全，下方名單<b>預設全部不勾選</b>！請核對主管批示（<span class="gw-note-pill good">如擬</span> 綠標、<span class="gw-note-pill warn">悉／閱／請修正後如擬</span> 等其他批示黃標）後再勾選要歸檔的公文。花蓮安全版已移除背景自動點擊，每件最後遇憑證視窗皆會框紅停下，由您親自點擊「確定」完成歸檔。`
+      : `為確保安全，下方名單<b>預設全部不勾選</b>！本頁清單未顯示主管批示欄，請直接核對主旨與決行時間後再勾選或按「全選」。花蓮安全版已移除背景自動點擊，每件最後遇憑證視窗皆會框紅停下，由您親自點擊「確定」完成歸檔。`;
     const onlyOkTitle = hasRuNi
       ? '只勾選批示整句就是「如擬」的可見公文（帶條件或否定的批示不會勾）'
       : (hasAnyNote ? '本頁沒有批示整句是「如擬」的公文' : '本頁清單未顯示批示欄，請核對主旨後勾選或按「全選」');

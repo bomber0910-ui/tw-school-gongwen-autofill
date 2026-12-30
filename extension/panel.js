@@ -203,7 +203,7 @@
           <button class="ghost" id="reset">重新選檔</button>
           <button class="primary" id="fill">填入校網表單</button>
         </div>
-        <div class="hint">按下後只會「填好表單」，不會自動送出。請檢查畫面後，自己按頁面下方的「${IS_NSS ? '發布' : '儲存'}」。</div>
+        <div class="hint">按下後只會「填好表單」，不會自動送出。請檢查畫面（特別是文章分類與附件）後，自己按頁面下方的「${IS_NSS ? '發布' : '儲存'}」。</div>
       </div>
     </div>
   </section>`;
@@ -900,7 +900,7 @@
       }
       if (state) state.filledOk = true;
       window.scrollTo({ top: Math.max(0, form.getBoundingClientRect().top + window.scrollY - 80), behavior: 'smooth' });
-      toast(`已填好：標題、內文、${ui.tag.value ? '標籤「' + ui.tag.value + '」、' : ''}${dt.files.length} 個附檔、下架時間。\n請檢查一下，沒問題就按下方「儲存」。`);
+      toast(`已填好：標題、內文、${ui.tag.value ? '標籤「' + ui.tag.value + '」、' : ''}${dt.files.length} 個附檔、下架時間。\n請確認「文章分類」與內容，沒問題再按下方「儲存」（小幫手不會自動發布）。`);
     } catch (err) {
       if (isCtxInvalid(err)) { showReloadStatus(); return; }
       console.error('[公文自動填入]', err);
@@ -931,7 +931,7 @@
         }
         try {
           await fillEditor(draft.html || '', '');
-          toast('已帶入「花蓮縣教育處處務公告」無障礙草稿（標題與內文／附件連結）。\n請檢查後自行按下「發布」（小幫手不會自動發布）。');
+          toast('已帶入「花蓮縣教育處處務公告」無障礙草稿（標題與內文／附件連結）。\n請確認「文章分類」與內容後自行按下「儲存／發布」（小幫手不會自動發布）。');
         } catch (err) {
           toast('帶入處務公告內容失敗：' + String((err && err.message) || err));
         }
@@ -961,6 +961,29 @@
         });
         handleFiles(files, res.meta || null);
       });
+    } else if (hasChromeStorage) {
+      // 跨登入頁退路：若校網未登入導致跳轉吃掉 #hlc-news-draft，回到新增公告頁且標題仍空時自動接續帶入 10 分鐘內的處務公告草稿
+      chrome.storage.local.get('hlcNewsDraft').then(async (res) => {
+        const draft = res && res.hlcNewsDraft;
+        if (!draft) return;
+        if (draft.ts && Date.now() - draft.ts > 10 * 60 * 1000) {
+          await chrome.storage.local.remove('hlcNewsDraft').catch(() => {});
+          return;
+        }
+        const t = document.getElementById('content_title') || document.getElementById('news_title_input');
+        if (t && String(t.value || '').trim()) return;
+        await chrome.storage.local.remove('hlcNewsDraft').catch(() => {});
+        if (t && draft.title) {
+          t.value = draft.title;
+          t.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        try {
+          await fillEditor(draft.html || '', '');
+          toast('已接續帶入剛剛從「花蓮縣教育處處務公告」送來的無障礙草稿。\n請確認「文章分類」與內容後自行按下「儲存／發布」（小幫手不會自動發布）。');
+        } catch (err) {
+          toast('帶入處務公告內容失敗：' + String((err && err.message) || err));
+        }
+      }, () => {});
     }
   }
   if (hasRuntime) {

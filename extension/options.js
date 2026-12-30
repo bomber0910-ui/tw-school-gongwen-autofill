@@ -1489,7 +1489,7 @@
   }
   const copyConvBtn = $('#copy-conv-cmd');
   if (copyConvBtn) {
-    const CONV_INSTALL_CMD = 'powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=$env:LOCALAPPDATA+\'\\GongwenConverter\'; mkdir $d -Force|Out-Null; $b=\'https://raw.githubusercontent.com/cagoooo/tw-school-gongwen-autofill/main/extension/native/\'; \'gw-convert-host.bat\',\'gw-convert-host.ps1\',\'install-converter.bat\',\'install-converter.ps1\'|%{iwr -UseBasicParsing ($b+$_) -OutFile ($d+\'\\\'+$_)}; & ($d+\'\\install-converter.ps1\')"';
+    const CONV_INSTALL_CMD = 'powershell -NoProfile -ExecutionPolicy Bypass -Command "$d=$env:LOCALAPPDATA+\'\\GongwenConverter\'; mkdir $d -Force|Out-Null; $b=\'https://raw.githubusercontent.com/bomber0910-ui/tw-school-gongwen-autofill/hualien/extension/native/\'; \'gw-convert-host.bat\',\'gw-convert-host.ps1\',\'install-converter.bat\',\'install-converter.ps1\'|%{iwr -UseBasicParsing ($b+$_) -OutFile ($d+\'\\\'+$_)}; & ($d+\'\\install-converter.ps1\')"';
     copyConvBtn.addEventListener('click', async () => {
       const msgEl = $('#copy-conv-msg');
       try {

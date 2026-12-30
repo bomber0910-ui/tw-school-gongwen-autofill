@@ -1,4 +1,4 @@
-# 公文自動填入小幫手：花蓮縣學校版（封閉測試中）
+# 花蓮縣公文自動填入小幫手（封閉測試中）
 
 改作自阿凱老師（桃園市龍潭區石門國民小學）的 [tw-school-gongwen-autofill](https://github.com/cagoooo/tw-school-gongwen-autofill)，MIT 授權。
 架構比照 [臺中版（taichung）](https://github.com/jung915st/tw-school-gongwen-autofill/tree/taichung) 與 [彰化版（changhua）](https://github.com/hspsICT/tw-school-gongwen-autofill/tree/changhua) 社群分支格式整理。
@@ -10,7 +10,7 @@
 
 ---
 
-## 目前進度（v0.4.1 — 林榮國小／豐裡國小封閉測試中）
+## 目前進度（v0.4.2 — 林榮國小／豐裡國小封閉測試中）
 
 | 功能 | 目前狀態 |
 | :--- | :--- |
@@ -41,7 +41,7 @@
 1. 下載封閉測試版 `.zip` 壓縮檔並解壓縮（**解壓縮後的資料夾請保留勿刪除**）。
 2. Chrome 網址列開啟 `chrome://extensions/` → 打開右上角「**開發人員模式**」。
 3. 點擊左上角「**載入未封裝項目**」→ 選取解壓縮後的資料夾（內含 `manifest.json`）。
-4. 確認清單出現「**公文自動填入小幫手（花蓮封閉測試版）v0.4.1**」。
+4. 確認清單出現「**花蓮縣公文自動填入小幫手**」（`v0.4.2`）。
 5. 在自動開啟的「我的設定」填寫：處室與職稱、貴校校網公告頁網址（例如 `https://學校網址/modules/tadnews/post.php`）、常用檔號與案次號、擬辦範本 → 按「**💾 儲存並套用**」。
 
 *(※ 公開下載 Release 將於林榮國小與豐裡國小兩校封閉測試確認無誤後再行發布。)*
@@ -61,7 +61,7 @@
 ## 正式發布前檢核（轉為「花蓮縣國中小通用版」）
 
 > **待辦提醒**：目前為林榮國小／豐裡國小封閉測試期；兩校測試確認無誤、回報阿凱老師加入全國開源地圖前，**必須先完成以下通用化調整**：
-> 1. **`manifest.json` 通用化**：將名稱改為「公文自動填入小幫手（花蓮縣學校版）」，移除測試校專屬名稱（林榮／豐裡），並將校網網域改為花蓮縣通用規則（`https://*.hlc.edu.tw/*` 採 `host_permissions` 或 `optional_host_permissions` 策略一次定案）。
+> 1. **`manifest.json` 通用化**：將名稱維持為「花蓮縣公文自動填入小幫手」，移除測試校專屬網域（林榮／豐裡），並將校網網域改為花蓮縣通用規則（`https://*.hlc.edu.tw/*` 採 `host_permissions` 或 `optional_host_permissions` 策略一次定案）。
 > 2. **說明與範例去單校化**：`edition.js`、`options.js`、`options.html`、`edms.js`、`odis.js` 內的範例信箱與網址改為通用佔位字（如 `a@school.hlc.edu.tw`、`https://貴校網址/modules/tadnews/post.php`）。
 > 3. **去識別化複查**：確認無任何個人信箱、校內轉寄名單、真實檔號或含個資截圖。
 > 4. **發布正式 Release**：打包通用版 `.zip` 上架 GitHub Releases，再回報 [上游專案](https://github.com/cagoooo/tw-school-gongwen-autofill)。

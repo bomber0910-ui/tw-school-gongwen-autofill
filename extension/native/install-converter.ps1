@@ -2,7 +2,7 @@
 # ASCII only on purpose.
 param([switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
-$name = 'tw.edu.smes.gw_convert'
+$name = 'tw.edu.hualien.gw_convert'
 $regKeys = @(
   "HKCU:\Software\Google\Chrome\NativeMessagingHosts\$name",
   "HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\$name"
@@ -31,11 +31,11 @@ if ($Uninstall) {
 
 $manifest = [ordered]@{
   name            = $name
-  description     = 'SMES gongwen: convert Office attachments to PDF with LibreOffice'
+  description     = 'Hualien gongwen: convert Office attachments to PDF with LibreOffice'
   path            = (Join-Path $here 'gw-convert-host.bat')
   type            = 'stdio'
-  # Also allow the Chrome Web Store ID so a store-installed copy can call this host.
-  allowed_origins = @("chrome-extension://$extId/", "chrome-extension://mgngigfchifffeiajgekeeadcoglcfbe/")
+  # Pilot stage: only allow the local unpacked extension ID.
+  allowed_origins = @("chrome-extension://$extId/")
 }
 $json = $manifest | ConvertTo-Json -Depth 3
 [IO.File]::WriteAllText($manifestPath, $json, (New-Object Text.UTF8Encoding($false)))

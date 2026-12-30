@@ -48,7 +48,7 @@
     const h3 = doc.querySelector('#news_content > h3');
     if (!h3) return '';
     const clone = h3.cloneNode(true);
-    clone.querySelectorAll('#news_favorite, a, button, i, svg').forEach((el) => el.remove());
+    clone.querySelectorAll('#news_favorite, a, button, i, svg, script, style').forEach((el) => el.remove());
     return String(clone.textContent || '').replace(/\s+/g, ' ').trim();
   }
 

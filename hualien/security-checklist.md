@@ -1,6 +1,6 @@
 # 四條資安紅線自評表（花蓮林榮國小封閉測試版）
 
-> 檢核對象：`d:\Antigravity\hualien-Od-helper\extension`（v0.4.1 封閉測試版）
+> 檢核對象：`d:\Antigravity\hualien-Od-helper\extension`（v0.4.2 封閉測試版）
 > 上游基準：`https://github.com/cagoooo/tw-school-gongwen-autofill`（MIT 開源授權）
 > 檢核原則：任一紅線未通過，**不得進入校內同仁實測階段**。
 
@@ -29,7 +29,7 @@
 
 若測試期間發現任何異常，或遇 `odis.hl.gov.tw` 系統改版：
 1. 開啟 `chrome://extensions/`。
-2. 將 **「公文自動填入小幫手（花蓮封閉測試版）」** 右下角開關切換為 **關閉**（或點選「移除」）。
+2. 將 **「花蓮縣公文自動填入小幫手」** 右下角開關切換為 **關閉**（或點選「移除」）。
 3. 立即回歸 `odis.hl.gov.tw` 與校網原生介面手動操作。
 
 ---

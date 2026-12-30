@@ -1,0 +1,1001 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>花蓮縣公文自動填入小幫手 v0.4.2｜互動式教學手冊</title>
+<style>
+:root {
+  --paper: #f6f3ec;
+  --surface: #fffdf8;
+  --surface-2: #efeae0;
+  --ink: #1f2a24;
+  --ink-2: #4b5850;
+  --line: #d6cebc;
+  --green: #2f6f3e;
+  --green-dark: #215130;
+  --green-soft: #e3f0e6;
+  --amber: #8a4b08;
+  --amber-soft: #f8ecdc;
+  --blue: #2361a3;
+  --blue-soft: #e5eef8;
+  --red: #b3261e;
+  --red-soft: #fbe7e5;
+  --radius: 14px;
+  --shadow: 0 2px 10px rgba(31, 42, 36, 0.06);
+  --maxw: 1120px;
+  --fs-base: 16px;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --paper: #121815;
+  --surface: #1a221d;
+  --surface-2: #222c26;
+  --ink: #e8efe9;
+  --ink-2: #b4c2b9;
+  --line: #36453d;
+  --green: #7cc48f;
+  --green-dark: #1d3525;
+  --green-soft: #1f3326;
+  --amber: #e6b06b;
+  --amber-soft: #33271a;
+  --blue: #8bb8ec;
+  --blue-soft: #1d2a3a;
+  --red: #f08a80;
+  --red-soft: #3a2220;
+  --shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+  color-scheme: dark;
+}
+:root[data-size="large"] { --fs-base: 18px; }
+:root[data-size="xlarge"] { --fs-base: 20px; }
+
+* { box-sizing: border-box; }
+html { font-size: var(--fs-base); scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "Microsoft JhengHei", "Noto Sans TC", "PingFang TC", system-ui, sans-serif;
+  line-height: 1.65;
+}
+.wrap { width: min(var(--maxw), calc(100% - 28px)); margin-inline: auto; }
+
+/* Header */
+header.hero {
+  background: linear-gradient(125deg, #2f6f3e 0%, #1f4f33 100%);
+  color: #fff;
+  padding: 24px 0 20px;
+}
+:root[data-theme="dark"] header.hero {
+  background: linear-gradient(125deg, #1d442a 0%, #132c1d 100%);
+}
+.hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: center;
+  justify-content: space-between;
+}
+.brand h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.6vw, 1.95rem);
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+}
+.brand p {
+  margin: 6px 0 0;
+  font-size: 0.94rem;
+  opacity: 0.94;
+}
+.badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.2);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  vertical-align: middle;
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.chip-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border-radius: 999px;
+  padding: 6px 13px;
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 36px;
+}
+.chip-btn:hover { background: rgba(255, 255, 255, 0.25); }
+.chip-btn:focus-visible { outline: 3px solid #fde047; outline-offset: 2px; }
+
+.disclaimer {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-size: 0.87rem;
+  line-height: 1.55;
+}
+
+/* Sticky Tabs */
+nav.tabs-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.tabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 10px 0;
+  scrollbar-width: thin;
+}
+.tab {
+  appearance: none;
+  flex: 0 0 auto;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.92rem;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  min-height: 40px;
+  white-space: nowrap;
+}
+.tab:hover { background: var(--surface-2); color: var(--ink); }
+.tab[aria-selected="true"] {
+  background: var(--green);
+  color: #fff;
+}
+:root[data-theme="dark"] .tab[aria-selected="true"] {
+  background: #2f6f3e;
+  color: #fff;
+}
+.tab:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+/* Main Sections */
+main { padding: 22px 0 40px; }
+section.panel { display: none; }
+section.panel.active { display: block; animation: fadeIn 0.2s ease; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+  box-shadow: var(--shadow);
+  margin-bottom: 18px;
+}
+.card h2 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+  color: var(--green);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card h3 {
+  margin: 12px 0 6px;
+  font-size: 1.04rem;
+}
+.lead { margin: 0 0 12px; color: var(--ink-2); font-size: 0.96rem; }
+
+/* Quick Summary Strip */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+.kpi {
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.kpi strong { display: block; font-size: 1rem; color: var(--green); }
+.kpi span { font-size: 0.86rem; color: var(--ink-2); }
+
+/* Stepper */
+.stepper-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 14px 0 16px;
+}
+.step-pill {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  padding: 7px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  min-height: 38px;
+}
+.step-pill[aria-current="step"] {
+  background: var(--green);
+  color: #fff;
+  border-color: var(--green);
+}
+:root[data-theme="dark"] .step-pill[aria-current="step"] {
+  background: #2f6f3e;
+  border-color: #2f6f3e;
+}
+.step-box {
+  border: 1px solid var(--line);
+  border-left: 5px solid var(--green);
+  border-radius: 12px;
+  background: var(--surface-2);
+  padding: 16px 18px;
+}
+.step-box[hidden] { display: none; }
+.step-box h3 { margin-top: 0; font-size: 1.12rem; }
+.step-controls {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+/* Buttons & Copy Boxes */
+.btn {
+  appearance: none;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 10px;
+  cursor: pointer;
+  min-height: 40px;
+}
+.btn:hover { background: var(--surface-2); }
+.btn.pri {
+  background: var(--green);
+  color: #fff;
+  border-color: var(--green);
+}
+:root[data-theme="dark"] .btn.pri {
+  background: #2f6f3e;
+  border-color: #2f6f3e;
+}
+.btn.pri:hover { opacity: 0.92; }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.copy-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 10px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+.copy-row code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  word-break: break-all;
+  flex: 1 1 200px;
+}
+.copy-btn {
+  appearance: none;
+  border: 1px solid var(--green);
+  background: var(--green-soft);
+  color: var(--green);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  min-height: 36px;
+}
+.copy-btn:hover { opacity: 0.88; }
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 20px;
+  transform: translateX(-50%);
+  background: #1f2a24;
+  color: #fff;
+  padding: 10px 18px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
+  z-index: 99;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s ease;
+}
+.toast.show { opacity: 1; }
+
+/* Feature Cards */
+.feat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 14px;
+}
+.feat-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.feat-card h3 {
+  margin: 0;
+  font-size: 1.06rem;
+  color: var(--green);
+}
+.feat-card p { margin: 0; font-size: 0.93rem; }
+.pair {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+  margin-top: 4px;
+}
+.tag-do, .tag-manual {
+  padding: 8px 10px;
+  border-radius: 9px;
+  font-size: 0.87rem;
+}
+.tag-do { background: var(--green-soft); border-left: 4px solid var(--green); }
+.tag-manual { background: var(--amber-soft); border-left: 4px solid var(--amber); }
+
+/* Flow Diagram */
+.flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+.flow-node {
+  background: var(--blue-soft);
+  border: 1px solid var(--blue);
+  color: var(--ink);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.flow-arrow { color: var(--ink-2); font-weight: 900; }
+
+/* Checklist */
+.progress-wrap {
+  background: var(--surface-2);
+  border-radius: 999px;
+  height: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  margin: 10px 0 6px;
+}
+.progress-bar {
+  height: 100%;
+  width: 0%;
+  background: var(--green);
+  transition: width 0.25s ease;
+}
+.chk-item {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  margin-top: 10px;
+  cursor: pointer;
+}
+.chk-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin-top: 3px;
+  accent-color: var(--green);
+  flex: 0 0 auto;
+}
+.chk-item strong { display: block; font-size: 0.96rem; }
+.chk-item span { display: block; font-size: 0.88rem; color: var(--ink-2); }
+
+/* Callouts */
+.callout {
+  padding: 12px 14px;
+  border-radius: 10px;
+  margin: 12px 0;
+  font-size: 0.92rem;
+}
+.callout.warn { background: var(--amber-soft); border-left: 4px solid var(--amber); }
+.callout.danger { background: var(--red-soft); border-left: 4px solid var(--red); }
+.callout.info { background: var(--blue-soft); border-left: 4px solid var(--blue); }
+
+/* Preformatted notice box */
+pre.notice-box {
+  margin: 10px 0;
+  padding: 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, sans-serif;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* FAQ */
+.faq-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+  align-items: center;
+}
+.faq-search {
+  flex: 1 1 240px;
+  padding: 9px 13px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.93rem;
+  min-height: 40px;
+}
+details.qa {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 11px 14px;
+  background: var(--surface-2);
+  margin-bottom: 10px;
+}
+details.qa[hidden] { display: none; }
+details.qa summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.96rem;
+  list-style-position: outside;
+}
+details.qa p { margin: 8px 0 0; font-size: 0.92rem; color: var(--ink-2); }
+
+/* Footer */
+footer.foot {
+  border-top: 1px solid var(--line);
+  padding: 18px 0 28px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+
+/* Print CSS */
+@media print {
+  header.hero { background: #fff !important; color: #000 !important; border-bottom: 2px solid #2f6f3e; padding: 12px 0; }
+  .disclaimer { background: #f3f3f3 !important; color: #000 !important; border: 1px solid #aaa !important; }
+  .hero-actions, nav.tabs-bar, .copy-btn, .step-controls, .stepper-nav, .faq-tools, .toast { display: none !important; }
+  section.panel { display: block !important; page-break-inside: avoid; }
+  .step-box[hidden] { display: block !important; margin-bottom: 10px; }
+  .card, .feat-card { box-shadow: none !important; border-color: #bbb !important; }
+  details.qa { break-inside: avoid; }
+  body { background: #fff !important; color: #000 !important; font-size: 11pt; }
+}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-top">
+      <div class="brand">
+        <h1>花蓮縣公文自動填入小幫手 <span class="badge">v0.4.2 教學手冊</span></h1>
+        <p>林榮國小／豐裡國小封閉測試專用｜單一離線互動版（雙擊即開、可列印）</p>
+      </div>
+      <div class="hero-actions">
+        <button type="button" class="chip-btn" id="btn-font">A 字級：標準</button>
+        <button type="button" class="chip-btn" id="btn-theme">🌙 深色模式</button>
+        <button type="button" class="chip-btn" id="btn-print">🖨 列印／存成 PDF</button>
+      </div>
+    </div>
+    <div class="disclaimer">
+      <strong>責任邊界與安全聲明：</strong>本工具改作自 MIT 開源專案（原著：阿凱老師・桃園市龍潭區石門國民小學），<strong>非花蓮縣政府或教育處官方資訊系統</strong>，亦不採強制安裝。全程於<strong>本機瀏覽器執行、不接外部 AI、已移除 <code>debugger</code> 權限、不碰觸自然人憑證 PIN 碼</strong>；公文送出、校網發布與歸檔最終「確定」，一律由使用者親自點擊確認。
+    </div>
+  </div>
+</header>
+
+<nav class="tabs-bar" aria-label="教學章節導覽">
+  <div class="wrap tabs" role="tablist">
+    <button type="button" class="tab" role="tab" aria-selected="true" data-tab="install">① 首次安裝與設定</button>
+    <button type="button" class="tab" role="tab" aria-selected="false" data-tab="update">② 舊版更新步驟</button>
+    <button type="button" class="tab" role="tab" aria-selected="false" data-tab="features">③ 核心 6 大功能</button>
+    <button type="button" class="tab" role="tab" aria-selected="false" data-tab="hualien">④ 花蓮獨家 3 亮點</button>
+    <button type="button" class="tab" role="tab" aria-selected="false" data-tab="security">⑤ 4 條資安紅線</button>
+    <button type="button" class="tab" role="tab" aria-selected="false" data-tab="faq">⑥ 常見問題 FAQ</button>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <!-- ① 首次安裝與設定 -->
+  <section class="panel active" id="panel-install" role="tabpanel">
+    <div class="card">
+      <h2>① 首次安裝與設定（5 步驟完成）</h2>
+      <p class="lead">適用對象：初次使用本工具之校內組長、主任與行政同仁。只需設定一次，後續即可直接使用。</p>
+      <div class="kpi-grid">
+        <div class="kpi"><strong>公文系統</strong><span>https://odis.hl.gov.tw/</span></div>
+        <div class="kpi"><strong>公文製作</strong><span>https://edms.hl.gov.tw/DocEditorHome</span></div>
+        <div class="kpi"><strong>校網公告</strong><span>XOOPS TadNews（<code>post.php</code>）</span></div>
+        <div class="kpi"><strong>處務公告</strong><span>https://news.hlc.edu.tw</span></div>
+      </div>
+
+      <div class="stepper-nav" aria-label="安裝步驟切換">
+        <button type="button" class="step-pill" data-step="1" aria-current="step">步驟 1 解壓縮</button>
+        <button type="button" class="step-pill" data-step="2">步驟 2 開啟擴充頁</button>
+        <button type="button" class="step-pill" data-step="3">步驟 3 開發人員模式</button>
+        <button type="button" class="step-pill" data-step="4">步驟 4 載入資料夾</button>
+        <button type="button" class="step-pill" data-step="5">步驟 5 填寫設定</button>
+      </div>
+
+      <div class="step-box" data-step-panel="1">
+        <h3>步驟 1｜下載並解壓縮測試包</h3>
+        <p>將收到的 <code>hualien-Od-helper-v0.4.2.zip</code> 解壓縮到電腦固定位置（例如「文件」或桌面資料夾）。</p>
+        <div class="callout warn"><strong>重要提醒：</strong>解壓縮後的資料夾<strong>請保留不要刪除或搬移</strong>，否則 Chrome 會找不到外掛而無法運作。</div>
+      </div>
+
+      <div class="step-box" data-step-panel="2" hidden>
+        <h3>步驟 2｜在 Chrome 打開擴充功能頁</h3>
+        <p>複製下方網址貼到 Chrome 網址列並按 Enter：</p>
+        <div class="copy-row">
+          <code>chrome://extensions/</code>
+          <button type="button" class="copy-btn" data-copy="chrome://extensions/">📋 複製網址</button>
+        </div>
+      </div>
+
+      <div class="step-box" data-step-panel="3" hidden>
+        <h3>步驟 3｜開啟右上角「開發人員模式」</h3>
+        <p>在擴充功能管理頁面右上角，將「<strong>開發人員模式</strong>」開關切換成開啟狀態。左上角會出現「載入未封裝項目」按鈕。</p>
+      </div>
+
+      <div class="step-box" data-step-panel="4" hidden>
+        <h3>步驟 4｜載入外掛資料夾</h3>
+        <p>點左上角「<strong>載入未封裝項目</strong>」，選取步驟 1 解壓縮出來的資料夾（<strong>裡面直接看得到 <code>manifest.json</code> 的那一層</strong>）。</p>
+        <p>完成後清單會出現：<strong>「花蓮縣公文自動填入小幫手」</strong>（版本 <code>0.4.2</code>）。建議點 Chrome 右上角 🧩 拼圖圖示，將它釘選到工具列方便隨時開啟設定。</p>
+      </div>
+
+      <div class="step-box" data-step-panel="5" hidden>
+        <h3>步驟 5｜填寫「我的設定」（只要填一次）</h3>
+        <p>安裝後會自動開啟設定頁，請依序填入：</p>
+        <ol>
+          <li><strong>處室與職稱</strong>：已內建花蓮小校常見的「<strong>教導處</strong>」，職稱請與校網發布者顯示名稱一致。</li>
+          <li><strong>貴校校網網址</strong>：貼貴校首頁或 TadNews 新增公告頁網址，例如：
+            <div class="copy-row">
+              <code>https://貴校網址/modules/tadnews/post.php</code>
+              <button type="button" class="copy-btn" data-copy="https://貴校網址/modules/tadnews/post.php">📋 複製範例</button>
+            </div>
+          </li>
+          <li><strong>常用檔號與案次號</strong>：對照以前成功辦過公文右上角的「<code>分類號／案次號</code>」（留意貴校是 <code>01</code> 還是 <code>1</code>）。</li>
+          <li><strong>擬辦範本與會辦意見</strong>：可先保留預設範例，需要再微調。</li>
+          <li>按頁面最下方「<strong>💾 儲存並套用</strong>」即完成！</li>
+        </ol>
+      </div>
+
+      <div class="step-controls">
+        <button type="button" class="btn" id="step-prev" disabled>← 上一步</button>
+        <button type="button" class="btn pri" id="step-next">下一步 →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ② 舊版更新步驟 -->
+  <section class="panel" id="panel-update" role="tabpanel">
+    <div class="card">
+      <h2>② 舊版更新步驟（保留個人設定不遺失）</h2>
+      <p class="lead">已經裝過舊版（如 v0.1.x～v0.4.0）的同仁，請照下面 5 步覆蓋更新，<strong>原本填好的處室、檔號與範本都會完整保留</strong>。</p>
+      <div class="flow" aria-label="更新流程">
+        <div class="flow-node">1. 下載新版 zip</div><span class="flow-arrow">→</span>
+        <div class="flow-node">2. 解壓縮並覆蓋原資料夾</div><span class="flow-arrow">→</span>
+        <div class="flow-node">3. 開 chrome://extensions/</div><span class="flow-arrow">→</span>
+        <div class="flow-node">4. 點「🔄 重新載入」</div><span class="flow-arrow">→</span>
+        <div class="flow-node">5. 分頁按 F5</div>
+      </div>
+      <div class="callout danger"><strong>請勿這樣做：</strong>
+        ① <strong>不要再按「載入未封裝項目」</strong>選新資料夾（否則會同時出現新舊兩張卡片，造成按鈕重複）。<br>
+        ② 不要先按「移除」或刪除整個舊資料夾，否則個人設定會被清空。
+      </div>
+      <div class="copy-row">
+        <code>chrome://extensions/</code>
+        <button type="button" class="copy-btn" data-copy="chrome://extensions/">📋 複製擴充功能頁網址</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>可直接轉貼到 LINE 群組的更新通知</h2>
+      <p class="lead">按右下方按鈕即可整段複製：</p>
+      <pre class="notice-box" id="line-template">【花蓮縣公文自動填入小幫手 v0.4.2 健檢強化更新】
+已完成全面健檢並更新測試包：
+✅ 補上小校常見「教導處」處室選項
+✅ 清理設定頁殘留他縣市網址與文字，對齊花蓮 TadNews 與無 debugger 安全說明
+✅ 強化「本文檔案」非 PDF 防呆，避免存檔與轉寄草稿誤判
+✅ 修正轉寄 Email「加入日曆」跳過含「辦理／研習」之舊公文發文日
+✅ 修正 Word 轉 PDF 本機元件名稱（tw.edu.hualien.gw_convert）並移除他縣市商店 ID
+
+📥 更新步驟（封測期間請固定使用「同一個資料夾」，設定才會保留）：
+1. 下載新版「hualien-Od-helper-v0.4.2.zip」並解壓縮。
+2. 將解壓縮後的檔案「覆蓋」到原本固定的同一個外掛資料夾（⚠️ 請勿新建版本資料夾，也不要刪除整個舊資料夾）。
+3. 打開 Chrome 網址列輸入：chrome://extensions/
+4. 找到原本的「花蓮縣公文自動填入小幫手」卡片，直接點右下角的「🔄 重新載入」圖示。
+   （※ 請勿再按左上角「載入未封裝項目」，以免同時出現兩張卡片！）
+5. 已開啟的公文系統／校網分頁請按 F5 重新整理，即可套用新版！
+
+※ 若畫面上不小心出現兩張卡片，請將舊版卡片按「移除」，只留最新版 0.4.2。
+※ 本工具非官方系統，送出／發布／歸檔確定仍請務必人工核對。</pre>
+      <button type="button" class="btn pri" id="copy-line-template">📋 一鍵複製 LINE 更新通知</button>
+    </div>
+  </section>
+
+  <!-- ③ 核心 6 大功能 -->
+  <section class="panel" id="panel-features" role="tabpanel">
+    <div class="card">
+      <h2>③ 核心 6 大日常功能（會幫您做什麼 vs 一定由您把關）</h2>
+      <p class="lead">所有功能都遵循「<strong>自動準備好草稿與命名，最後一下一定由人親自按</strong>」的安全原則。</p>
+    </div>
+    <div class="feat-grid">
+      <article class="feat-card">
+        <h3>1. ✍ 簽辦／會辦範本填入</h3>
+        <p>一鍵帶入常用擬辦文字、檔號與決行層級；「會辦／核稿」意見與自己主辦的範本分開存放，互不混亂。</p>
+        <div class="pair">
+          <div class="tag-do"><strong>會幫您：</strong>便簽已有不同內容時會先詢問是否覆蓋；第二層決行對象若是校長，會自動停下提醒。</div>
+          <div class="tag-manual"><strong>人工把關：</strong>首次試跑預設不自動傳送，確認內容無誤再按送出。</div>
+        </div>
+      </article>
+
+      <article class="feat-card">
+        <h3>2. 📥 存檔與附件自動中文命名</h3>
+        <p>存檔前解析公文本文 PDF，自動把流水號檔名換成看得懂的中文檔名，並提供 4 種資料夾命名格式。</p>
+        <div class="pair">
+          <div class="tag-do"><strong>會幫您：</strong>已加強非 PDF 本文防呆（<code>v0.4.1</code>），避免誤讀造成整個存檔流程中斷。</div>
+          <div class="tag-manual"><strong>人工把關：</strong>遇掃描圖檔 PDF 會保留原檔名正常存檔，可再目視補充。</div>
+        </div>
+      </article>
+
+      <article class="feat-card">
+        <h3>3. 📤 送校網公告（XOOPS TadNews）</h3>
+        <p>把公文 PDF 轉成符合無障礙規範的乾淨 HTML（自動保留換行研習代碼與日期、濾除右側騎縫章雜訊）。</p>
+        <div class="pair">
+          <div class="tag-do"><strong>會幫您：</strong>自動開啟 <code>/modules/tadnews/post.php</code> 並填入標題、內文、日期與附件草稿。</div>
+          <div class="tag-manual"><strong>人工把關：</strong><strong>絕不自動按發布／儲存</strong>，請您確認標題與附件後親自發布。</div>
+        </div>
+      </article>
+
+      <article class="feat-card">
+        <h3>4. ✉ 純本機 Email 轉寄草稿</h3>
+        <p>支援 <code>Alt + Shift + E</code> 一鍵整理主旨、重點文字與命名好的附件清單，可套用常用轉寄群組。</p>
+        <div class="pair">
+          <div class="tag-do"><strong>會幫您：</strong>所有轉寄草稿皆於瀏覽器本機產生，不經過任何第三方伺服器。</div>
+          <div class="tag-manual"><strong>人工把關：</strong>寄件人、收件名單與夾檔由您檢查後親自寄出。</div>
+        </div>
+      </article>
+
+      <article class="feat-card">
+        <h3>5. 🗄 決行存查批次歸檔核對</h3>
+        <p>集中列出待歸檔公文與主管批示，只有整句真的是「<code>如擬</code>」才標綠燈，否定或帶條件批示一律黃標。</p>
+        <div class="pair">
+          <div class="tag-do"><strong>會幫您：</strong>預設<strong>全部不勾選</strong>；若未收到編輯視窗的歸檔回報（狀態不明），會立刻暫停不重送。</div>
+          <div class="tag-manual"><strong>人工把關：</strong>遇自然人憑證視窗<strong>強制暫停框紅</strong>，請您親自確認並手動按下「確定」。</div>
+        </div>
+      </article>
+
+      <article class="feat-card">
+        <h3>6. 🩺 一鍵環境檢查與去識別化回報</h3>
+        <p>在「我的設定」→「幫助」內可一鍵檢查設定完整性與版本；出錯時可點「複製問題資訊」。</p>
+        <div class="pair">
+          <div class="tag-do"><strong>會幫您：</strong>自動排除公文主旨、文號、附件檔名與姓名，只保留版本與錯誤位置。</div>
+          <div class="tag-manual"><strong>人工把關：</strong>不會自動傳給任何人，是否貼回群組回報由您決定。</div>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ④ 花蓮獨家 3 亮點 -->
+  <section class="panel" id="panel-hualien" role="tabpanel">
+    <div class="card">
+      <h2>④ 花蓮獨家 3 大亮點（整合 <code>news.hlc.edu.tw</code> 處務公告）</h2>
+      <p class="lead">打開任一篇花蓮縣教育處處務公告（<code>?page=department&amp;id=...</code>），畫面右下角會出現專屬工具列：</p>
+      <div class="flow">
+        <div class="flow-node">教育處處務公告單篇頁</div><span class="flow-arrow">→</span>
+        <div class="flow-node">一鍵複製 / 送 TadNews 草稿</div><span class="flow-arrow">→</span>
+        <div class="flow-node">校內快速宣導與行事曆</div>
+      </div>
+    </div>
+
+    <div class="feat-grid">
+      <article class="feat-card">
+        <h3>🌐 處務公告 → TadNews 草稿／無障礙 HTML</h3>
+        <p>自動擷取標題、發布單位、公告時間、電話、內文與附件下載連結（支援非 PDF 如 <code>.odt</code> 檔案安全轉換）。</p>
+        <div class="tag-do"><strong>v0.4.1 實測修正：</strong>遇 <code>&lt;br&gt;</code> 換行的公告會自動正確分段，「一、二、三」不會黏成一團；全程零 <code>innerHTML</code> 注入，安全防 XSS。</div>
+      </article>
+
+      <article class="feat-card">
+        <h3>💬 一鍵產生 LINE 懶人包</h3>
+        <p>自動整理公告標題、發布單位、<strong>研習代碼</strong>、第一個報名連結、附件名稱與原文網址，可直接貼到校內教師群組。</p>
+        <div class="tag-do"><strong>防災／停班停課優先警示：</strong>偵測到地震、豪雨、颱風、停班停課、土石流等關鍵字時，自動在最上方標註 <strong>⚠️ 【防災／緊急優先】</strong> 提醒。</div>
+      </article>
+
+      <article class="feat-card">
+        <h3>📅 一鍵加 Google 日曆</h3>
+        <p>免串接 API、直接開啟預填好的 Google 日曆新增事件頁面（含民國年自動換算西元年）。</p>
+        <div class="tag-do"><strong>v0.4.1 智慧日期判斷：</strong>會自動跳過「依據…字第…號函」等舊公文發文日句子，優先抓取活動或報名截止日。</div>
+      </article>
+    </div>
+  </section>
+
+  <!-- ⑤ 4 條資安紅線 -->
+  <section class="panel" id="panel-security" role="tabpanel">
+    <div class="card">
+      <h2>⑤ 四條資安紅線（校內自檢清單）</h2>
+      <p class="lead">點擊下方項目打勾，確認您已了解本工具的安全設計邊界：</p>
+      <div class="progress-wrap" aria-label="檢核進度條"><div class="progress-bar" id="sec-bar"></div></div>
+      <div id="sec-status" style="font-size:0.88rem;color:var(--ink-2)">已完成 0 / 4 項自檢</div>
+
+      <label class="chk-item">
+        <input type="checkbox" class="sec-chk">
+        <div>
+          <strong>紅線 1：100% 本機瀏覽器執行、不接外部 AI</strong>
+          <span>公文內容、附件與處務公告皆在自己電腦上解析，絕不傳送給任何第三方 AI 或未知伺服器。</span>
+        </div>
+      </label>
+
+      <label class="chk-item">
+        <input type="checkbox" class="sec-chk">
+        <div>
+          <strong>紅線 2：嚴禁讀取、儲存或代填自然人憑證 PIN 碼</strong>
+          <span>遇到憑證簽章視窗一律停下，由使用者本人輸入 PIN 碼與讀卡機確認。</span>
+        </div>
+      </label>
+
+      <label class="chk-item">
+        <input type="checkbox" class="sec-chk">
+        <div>
+          <strong>紅線 3：保留人工最後確認</strong>
+          <span>送校網公告不會自動發布；公文送出、退回、決行與歸檔最終「確定」皆須由人親自點擊。</span>
+        </div>
+      </label>
+
+      <label class="chk-item">
+        <input type="checkbox" class="sec-chk">
+        <div>
+          <strong>紅線 4：最小權限（已移除 <code>debugger</code>）</strong>
+          <span>本版僅宣告 <code>storage</code>、<code>downloads</code>、<code>nativeMessaging</code> 三項權限，且鎖定花蓮網域（<code>odis.hl.gov.tw</code>、<code>edms.hl.gov.tw</code>、<code>news.hlc.edu.tw</code> 與測試校網域）。</span>
+        </div>
+      </label>
+
+      <div class="callout info" style="margin-top:16px">
+        <strong>緊急停用方式：</strong>若遇公文系統改版或任何異常，請打開 <code>chrome://extensions/</code>，將「<strong>花蓮縣公文自動填入小幫手</strong>」右下角開關切為<strong>關閉</strong>（或移除），即可立即回歸原系統手動操作。
+      </div>
+    </div>
+  </section>
+
+  <!-- ⑥ 常見問題 FAQ -->
+  <section class="panel" id="panel-faq" role="tabpanel">
+    <div class="card">
+      <h2>⑥ 常見問題與排錯 FAQ</h2>
+      <div class="faq-tools">
+        <input type="search" id="faq-search" class="faq-search" placeholder="輸入關鍵字篩選（例如：306、PIN、停用、更新、TadNews）">
+        <button type="button" class="btn" id="faq-expand">全部展開</button>
+        <button type="button" class="btn" id="faq-collapse">全部收合</button>
+      </div>
+
+      <details class="qa" open>
+        <summary>出現「狀態碼 306 分類號未立案」怎麼辦？</summary>
+        <p>分類表看得到號碼，不代表貴校今年度已經立案。請打開以前成功辦過的公文，對照右上角「<code>115/分類號/案次號</code>」，到「我的設定」修正後重新儲存即可；外掛遇 306 會自動安全煞車，不會重複強制存檔。</p>
+      </details>
+
+      <details class="qa">
+        <summary>案次號填 <code>01</code> 跟 <code>1</code> 有差別嗎？</summary>
+        <p>有！各校檔管立案格式不同，有的學校用 <code>01</code>、有的用單數字 <code>1</code>。遇到 306 時可點設定頁紅框裡的「✨ 一鍵切換案次號並儲存」快速修正。</p>
+      </details>
+
+      <details class="qa">
+        <summary>為什麼批次歸檔遇「如擬，惟請先會辦」不會自動勾選？</summary>
+        <p>這是刻意設計的安全保護！只有整句真的是「<code>如擬</code>」才會標綠燈並被「只勾『如擬』」選取；任何包含否定（「不同意」「不可」「礙難同意」）或附加條件（「請修正後如擬」）的批示，一律標黃燈交由人眼確認。</p>
+      </details>
+
+      <details class="qa">
+        <summary>為什麼更新完要先覆蓋資料夾、再按「重新載入」？</summary>
+        <p>Chrome 會依據同一個資料夾路徑保留您的 <code>chrome.storage.local</code> 個人設定（處室、職稱、檔號、範本）。若直接刪除重裝成新路徑，就需要重新填寫一次設定。</p>
+      </details>
+
+      <details class="qa">
+        <summary>公文分頁放了一整天，點按鈕沒反應怎麼辦？</summary>
+        <p>通常是在背景更新或重載擴充功能後，舊分頁尚未刷新。請按一下黃色提示列上的「立即重新整理」或鍵盤 <code>F5</code> 即可恢復正常。</p>
+      </details>
+
+      <details class="qa">
+        <summary>校長帳號登入公文系統，為什麼找不到待簽辦或歸檔頁？</summary>
+        <p>一般校長帳號多用於「批核公文／決行」，主畫面「承辦中公文」常為 0 件。要完整測試簽辦與歸檔功能，請由有待辦公文的處室組長、主任或文書同仁進行實測。</p>
+      </details>
+
+      <details class="qa">
+        <summary>如果我們學校暫時不用 TadNews 自動送草稿，還能用嗎？</summary>
+        <p>可以！設定頁的校網網址是選填，留空不影響簽辦、存檔命名、Email 轉寄草稿、批次歸檔核對，以及處務公告頁的「複製無障礙 HTML」「LINE 懶人包」「加 Google 日曆」。</p>
+      </details>
+
+      <details class="qa">
+        <summary>遇到異常要怎麼回報最安全？</summary>
+        <p>請僅描述「<strong>哪一頁／哪個按鈕</strong>」出現什麼狀況，或使用設定頁／錯誤訊息旁的「複製問題資訊」。<strong>切勿截圖或貼上真實公文主旨、文號、附件內容與人員姓名</strong>。</p>
+      </details>
+
+      <details class="qa">
+        <summary>點簽辦或批次歸檔時，編輯視窗開不出來一直卡住怎麼辦？（彈出式視窗被封鎖）</summary>
+        <p>請看 Chrome 網址列最右側是否出現「已封鎖彈出式視窗」小圖示，點開後選擇「一律允許來自 <code>https://odis.hl.gov.tw</code> 的彈出式視窗和重新導向」→ 按「完成」，再按 F5 重新整理公文清單即可。</p>
+      </details>
+    </div>
+  </section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap">
+    花蓮縣公文自動填入小幫手 v0.4.2｜林榮國小・豐裡國小封閉測試版互動教學手冊<br>
+    改作自 <a href="https://github.com/cagoooo/tw-school-gongwen-autofill" target="_blank" rel="noopener noreferrer">tw-school-gongwen-autofill</a>（MIT 授權・原著：阿凱老師・桃園市龍潭區石門國民小學）｜本頁面 100% 離線可用
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  }
+
+  // Copy helper
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast('已複製到剪貼簿');
+    } catch (e) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製到剪貼簿');
+      } catch (err) {
+        showToast('複製失敗，請手動選取複製');
+      }
+      document.body.removeChild(ta);
+    }
+  }
+
+  // Tabs
+  const tabs = Array.from(document.querySelectorAll('.tab'));
+  const panels = Array.from(document.querySelectorAll('section.panel'));
+  function activateTab(key) {
+    tabs.forEach((t) => t.setAttribute('aria-selected', t.dataset.tab === key ? 'true' : 'false'));
+    panels.forEach((p) => p.classList.toggle('active', p.id === 'panel-' + key));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  tabs.forEach((t) => t.addEventListener('click', () => activateTab(t.dataset.tab)));
+
+  // Stepper
+  let curStep = 1;
+  const maxStep = 5;
+  const pills = Array.from(document.querySelectorAll('.step-pill'));
+  const stepPanels = Array.from(document.querySelectorAll('[data-step-panel]'));
+  const prevBtn = document.getElementById('step-prev');
+  const nextBtn = document.getElementById('step-next');
+  function setStep(n) {
+    curStep = Math.max(1, Math.min(maxStep, n));
+    pills.forEach((p) => {
+      if (Number(p.dataset.step) === curStep) p.setAttribute('aria-current', 'step');
+      else p.removeAttribute('aria-current');
+    });
+    stepPanels.forEach((sp) => { sp.hidden = Number(sp.dataset.stepPanel) !== curStep; });
+    prevBtn.disabled = curStep === 1;
+    nextBtn.disabled = curStep === maxStep;
+  }
+  pills.forEach((p) => p.addEventListener('click', () => setStep(Number(p.dataset.step))));
+  prevBtn.addEventListener('click', () => setStep(curStep - 1));
+  nextBtn.addEventListener('click', () => setStep(curStep + 1));
+
+  // Copy buttons
+  document.querySelectorAll('[data-copy]').forEach((btn) => {
+    btn.addEventListener('click', () => copyText(btn.getAttribute('data-copy')));
+  });
+  document.getElementById('copy-line-template').addEventListener('click', () => {
+    copyText(document.getElementById('line-template').textContent);
+  });
+
+  // Security checklist
+  const secChks = Array.from(document.querySelectorAll('.sec-chk'));
+  const secBar = document.getElementById('sec-bar');
+  const secStatus = document.getElementById('sec-status');
+  function updateSec() {
+    const done = secChks.filter((c) => c.checked).length;
+    secBar.style.width = ((done / secChks.length) * 100) + '%';
+    secStatus.textContent = done === secChks.length
+      ? '✓ 已完成 4 / 4 項資安紅線自檢，可以安心開始封閉測試！'
+      : '已完成 ' + done + ' / ' + secChks.length + ' 項自檢';
+  }
+  secChks.forEach((c) => c.addEventListener('change', updateSec));
+
+  // FAQ search & expand/collapse
+  const faqInput = document.getElementById('faq-search');
+  const qas = Array.from(document.querySelectorAll('details.qa'));
+  faqInput.addEventListener('input', () => {
+    const q = faqInput.value.trim().toLowerCase();
+    qas.forEach((el) => {
+      el.hidden = !!q && !el.textContent.toLowerCase().includes(q);
+      if (q && !el.hidden) el.open = true;
+    });
+  });
+  document.getElementById('faq-expand').addEventListener('click', () => qas.forEach((el) => { if (!el.hidden) el.open = true; }));
+  document.getElementById('faq-collapse').addEventListener('click', () => qas.forEach((el) => { el.open = false; }));
+
+  // Theme & Font size & Print
+  const root = document.documentElement;
+  const themeBtn = document.getElementById('btn-theme');
+  themeBtn.addEventListener('click', () => {
+    const isDark = root.getAttribute('data-theme') === 'dark';
+    root.setAttribute('data-theme', isDark ? 'light' : 'dark');
+    themeBtn.textContent = isDark ? '🌙 深色模式' : '☀ 淺色模式';
+  });
+
+  const sizes = ['normal', 'large', 'xlarge'];
+  const labels = { normal: 'A 字級：標準', large: 'A 字級：大', xlarge: 'A 字級：特大' };
+  let si = 0;
+  const fontBtn = document.getElementById('btn-font');
+  fontBtn.addEventListener('click', () => {
+    si = (si + 1) % sizes.length;
+    root.setAttribute('data-size', sizes[si]);
+    fontBtn.textContent = labels[sizes[si]];
+  });
+
+  document.getElementById('btn-print').addEventListener('click', () => {
+    qas.forEach((el) => { el.open = true; });
+    window.print();
+  });
+})();
+</script>
+</body>
+</html>

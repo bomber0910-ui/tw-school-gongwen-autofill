@@ -1275,17 +1275,42 @@
     const locLine = allTexts.find((x) => /^(?:開會地點|地點)[：:]/.test(x)) || '';
     let dt = timeLine ? parseCalDateTime(timeLine, baseRocYear, baseDocDate) : null;
     if (!dt && obj.paragraphs) {
+      // 逐句拆分並跳過「依據／字第／號函／發文」等舊公文發文日引用句（避免含「辦理」「研習」時仍誤抓第一組發文日）
+      const RE_REF = /(?:依\s*據|字\s*第|號\s*函|函\s*示|函\s*知|函\s*轉|發文日期|收文日期|奉\s*核|發\s*文)/;
+      const RE_EVENT = /(?:開會|研習|說明會|會議|活動|舉辦|辦理|舉行|訂於|日期|時間)/;
+      const RE_DEADLINE = /(?:報名|截止|收件|繳交)/;
+      const nonRefClauses = [];
       for (const k of Object.keys(obj.paragraphs)) {
         for (const p of obj.paragraphs[k] || []) {
           const txt = (p && p.text) || '';
-          if (/依據|報名|截止|收件|繳交|發文/.test(txt) && !/開會|研習|說明會|舉辦|辦理|訂於/.test(txt)) continue;
-          const tryDt = parseCalDateTime(txt, baseRocYear, baseDocDate);
+          for (const clause of String(txt).split(/[。；;]+/)) {
+            const c = clause.trim();
+            if (!c || RE_REF.test(c)) continue;
+            if (RE_DEADLINE.test(c) && !RE_EVENT.test(c)) continue;
+            nonRefClauses.push(c);
+          }
+        }
+      }
+      for (const c of nonRefClauses) {
+        if (!RE_EVENT.test(c)) continue;
+        const tryDt = parseCalDateTime(c, baseRocYear, baseDocDate);
+        if (tryDt) { dt = tryDt; break; }
+      }
+      if (!dt) {
+        for (const c of nonRefClauses) {
+          const tryDt = parseCalDateTime(c, baseRocYear, baseDocDate);
           if (tryDt) { dt = tryDt; break; }
         }
-        if (dt) break;
       }
     }
-    if (!dt && (obj.subject || meta.subject)) dt = parseCalDateTime(obj.subject || meta.subject, baseRocYear, baseDocDate);
+    if (!dt && (obj.subject || meta.subject)) {
+      const RE_REF = /(?:依\s*據|字\s*第|號\s*函|函\s*示|函\s*知|函\s*轉|發文日期|收文日期|奉\s*核|發\s*文)/;
+      const subjClauses = String(obj.subject || meta.subject).split(/[。；;]+/).map((s) => s.trim()).filter((s) => s && !RE_REF.test(s));
+      for (const c of subjClauses) {
+        const tryDt = parseCalDateTime(c, baseRocYear, baseDocDate);
+        if (tryDt) { dt = tryDt; break; }
+      }
+    }
     if (!dt) return null;
     const text = (obj.subject ? buildTitle(obj) : '') || meta.subject || '公文行程';
     const location = locLine ? locLine.replace(/^(?:開會地點|地點)[：:]\s*/, '').trim().slice(0, 120) : '';

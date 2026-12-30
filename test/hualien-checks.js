@@ -221,6 +221,51 @@ const isMainHits = bgCode.match(/P\.isMainDocName\(f\.name\)/g) || [];
 const isMainGuarded = bgCode.match(/P\.isMainDocName\(f\.name\)\s*&&\s*\/\\\.pdf\$\/i\.test\(f\.name\)/g) || [];
 assert.strictEqual(isMainGuarded.length, isMainHits.length, 'every P.isMainDocName check in background.js must be guarded by .pdf check');
 
+// 16. 回歸測試（parser.js buildCalendarUrl 跳過含「辦理／研習」之「依據…號函」舊公文發文日）
+const calRefSingle = P.buildCalendarUrl({
+  date: '115年12月29日',
+  subject: '轉知教師研習資訊',
+  paragraphs: {
+    '說明': [
+      { text: '一、依據教育部115年10月1日臺教字第1150099999號函辦理本縣教師研習。' },
+      { text: '二、活動日期：116年2月20日上午9時至11時。' },
+    ],
+  },
+});
+assert.ok(calRefSingle && calRefSingle.dateLabel.startsWith('2027/02/20'), `buildCalendarUrl must skip ref letter date even when clause contains 辦理/研習, got: ${calRefSingle && calRefSingle.dateLabel}`);
+const calRefSamePara = P.buildCalendarUrl({
+  date: '115年12月29日',
+  subject: '檢送活動實施計畫',
+  paragraphs: {
+    '說明': [
+      { text: '依據教育部115年10月1日臺教字第1150099999號函辦理。活動訂於116年3月5日舉行。' },
+    ],
+  },
+});
+assert.ok(calRefSamePara && calRefSamePara.dateLabel.startsWith('2027/03/05'), `buildCalendarUrl must split sentences inside same paragraph, got: ${calRefSamePara && calRefSamePara.dateLabel}`);
+
+// 17. 回歸測試（最高規格總體檢 P1/P2：Native Host 一致性、禁桃園商店 ID、PIN null 安全、title 移除 script/style）
+const editionCode = fs.readFileSync(path.join(EXT, 'edition.js'), 'utf8');
+const psInstaller = fs.readFileSync(path.join(EXT, 'native', 'install-converter.ps1'), 'utf8');
+const edHostMatch = editionCode.match(/convertHost:\s*'([^']+)'/);
+const psHostMatch = psInstaller.match(/\$name\s*=\s*'([^']+)'/);
+assert.ok(edHostMatch && psHostMatch && edHostMatch[1] === psHostMatch[1], 'edition.js convertHost must match install-converter.ps1 $name');
+assert.ok(!/mgngigfchifffeiajgekeeadcoglcfbe|smes/i.test(psInstaller), 'install-converter.ps1 must NOT contain Taoyuan store ID or SMES');
+assert.ok(/bomber0910-ui\/tw-school-gongwen-autofill\/hualien\/extension\/native\//.test(optionsCode), 'options.js native installer URL must point to hualien branch');
+assert.ok(/const pinEl = d\.getElementById\('rtbcPIN_CODE'\);\s*if \(!pinEl \|\| !pinEl\.value\)/.test(edmsMainCode), 'edms-main.js must null-check rtbcPIN_CODE');
+assert.ok(/花蓮縣公文自動填入小幫手[\s\S]{0,30}esc\(ver\)/.test(odisCode), 'odis.js update banner must use Hualien name and esc(ver)');
+assert.ok(/querySelectorAll\([^)]*script,\s*style/.test(hlcNewsCode), 'hlc-news.js extractTitle must strip script/style tags');
+
+// 18. 回歸測試（公文處理流程 4 項預防性強化：5A 跨登入頁草稿接續、4B 文章分類提醒、3A 人工點擊說明、6B 彈出式視窗 FAQ）
+const panelCode = fs.readFileSync(path.join(EXT, 'panel.js'), 'utf8');
+assert.ok(/\/hlc-news-draft\/\.test\(location\.hash\)/.test(panelCode), 'panel.js must handle #hlc-news-draft hash');
+assert.ok(/else if \(hasChromeStorage\)[\s\S]{0,400}hlcNewsDraft/.test(panelCode), 'panel.js must keep fallback to consume hlcNewsDraft when hash is dropped by login redirect');
+assert.ok(/文章分類/.test(panelCode), 'panel.js must remind users to verify article category before publishing');
+assert.ok(/花蓮安全版已移除背景自動點擊/.test(odisCode), 'odis.js batch archive intro must explain manual OK click in Hualien build');
+const guideHtml = fs.readFileSync(path.join(ROOT, 'hualien', '花蓮縣公文自動填入小幫手_教學手冊.html'), 'utf8');
+assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up blocker FAQ');
+assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
+
 if (failures.length) {
   console.error('Hualien checks FAILED:\n' + failures.join('\n'));
   process.exit(1);
