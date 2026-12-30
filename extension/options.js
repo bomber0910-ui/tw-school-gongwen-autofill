@@ -431,22 +431,52 @@
     });
   }
 
+  const isPrincipalCfg = (c) => !!c && (c.office === '校長室' || /校長/.test(c.title || ''));
   function renderReview() {
     const rv = cfg.reviewTemplates;
     const on = !!(rv && rv.on);
+    const isPrincipal = isPrincipalCfg(cfg);
+    // 若既有校長設定檔仍有舊版放在 check 的核稿意見，自動無損併入 co（決行意見）避免隱藏後找不到
+    if (isPrincipal && rv && Array.isArray(rv.check) && rv.check.length) {
+      if (!Array.isArray(rv.co)) rv.co = [];
+      const seen = new Set(rv.co.map((t) => String((t && t.label) || '').trim()));
+      for (const item of rv.check) {
+        const lbl = String((item && item.label) || '').trim();
+        if (lbl && !seen.has(lbl)) { rv.co.push(item); seen.add(lbl); }
+      }
+      rv.check = [];
+    }
+    if ($('#h-rv-text')) $('#h-rv-text').textContent = isPrincipal ? '我的決行意見' : '我的會辦／核稿意見（選填）';
+    if ($('#rv-desc')) $('#rv-desc').textContent = isPrincipal
+      ? '校長僅需決行，不需會辦／核稿。在公文系統點「一鍵決行意見」時，會直接開出「線上簽核決行」視窗並填入這裡的意見，絕不會覆蓋處室寫好的便簽。'
+      : '受會、會核公文列上紫色「✍ 會辦」選單裡的意見（各處室收到受會公文或主任核稿都能用）。跟上面的擬辦範本分開放，自己主辦的範本就不會混在一起。便簽已經有檔號時，檔號和決行層級都不更動，只填意見。';
+    if ($('#rv-toggle-title')) $('#rv-toggle-title').textContent = isPrincipal
+      ? '啟用我的決行意見清單（公文編輯頁只顯示決行意見）'
+      : '紫色「✍ 會辦」選單只顯示我在這一區設定的意見';
+    if ($('#rv-toggle-sub')) $('#rv-toggle-sub').textContent = isPrincipal
+      ? '可以改、可以刪、可以加；填入「線上簽核決行」後不會自動送出，請親自確認並點擊「確定」。'
+      : '打勾後會先帶出原本的四個意見，可以改、可以刪、可以加。「填好後自動傳送」一樣預設不勾，讓您看過再送';
+    const hCo = $('#h-rv-co');
+    if (hCo) {
+      hCo.textContent = '';
+      hCo.append(isPrincipal ? '決行意見 ' : '會辦意見 ', el('small', { text: isPrincipal ? '打開「線上簽核決行」視窗時填入的批示意見' : '別的處室承辦，會辦到您這裡時用' }));
+    }
+    if ($('#rv-add-co')) $('#rv-add-co').textContent = isPrincipal ? '＋ 新增決行意見' : '＋ 新增會辦意見';
+    if ($('#rv-check-wrap')) $('#rv-check-wrap').hidden = isPrincipal;
     $('#review-on').checked = on;
     $('#rv-body').hidden = !on;
     $('#rv-off-hint').hidden = on;
     for (const g of RV_GROUPS) {
       const box = $('#rv-' + g.key);
       box.textContent = '';
+      const groupName = (isPrincipal && g.key === 'co') ? '決行意見' : g.name;
       const list = (rv && rv[g.key]) || [];
-      if (!list.length) box.append(el('p', { class: 'hint', text: `還沒有${g.name}，按下面的「＋」新增，例如「${g.eg}」` }));
+      if (!list.length) box.append(el('p', { class: 'hint', text: `還沒有${groupName}，按下面的「＋」新增，例如「${isPrincipal && g.key === 'co' ? '如擬' : g.eg}」` }));
       list.forEach((t, i) => {
-        const who = `${g.name} ${i + 1}`;
+        const who = `${groupName} ${i + 1}`;
         const move = (d) => { [list[i], list[i + d]] = [list[i + d], list[i]]; renderReview(); touch(); box.children[i + d].querySelector('input').focus(); };
-        const label = el('input', { type: 'text', value: t.label, placeholder: `例如：${g.eg}`, oninput: (e) => { t.label = e.target.value; e.target.classList.remove('bad'); touch(); } });
-        const text = el('textarea', { rows: '2', placeholder: `例如：${g.egText}`, oninput: (e) => { t.text = e.target.value; e.target.classList.remove('bad'); touch(); } });
+        const label = el('input', { type: 'text', value: t.label, placeholder: `例如：${isPrincipal && g.key === 'co' ? '如擬' : g.eg}`, oninput: (e) => { t.label = e.target.value; e.target.classList.remove('bad'); touch(); } });
+        const text = el('textarea', { rows: '2', placeholder: `例如：${isPrincipal && g.key === 'co' ? '如擬。' : g.egText}`, oninput: (e) => { t.text = e.target.value; e.target.classList.remove('bad'); touch(); } });
         text.value = t.text;
         const level = el('select', { onchange: (e) => { t.level = e.target.value; touch(); } }, LEVELS.map((v) => el('option', { value: v, text: v, selected: v === t.level })));
         box.append(el('div', { class: 'tpl rv-row' }, [
@@ -1226,15 +1256,14 @@
       office: '校長室',
       title: '校長',
       co: [
-        { label: '敬悉', text: '敬悉', level: '第一層決行' },
-      ],
-      check: [
         { label: '如擬', text: '如擬', level: '第一層決行' },
         { label: '閱', text: '閱', level: '第一層決行' },
         { label: '同意辦理', text: '同意辦理', level: '第一層決行' },
         { label: '請修正後再陳', text: '請修正後再陳', level: '第一層決行' },
         { label: '如擬，請確實依規定辦理', text: '如擬，請確實依規定辦理', level: '第一層決行' },
+        { label: '敬悉', text: '敬悉', level: '第一層決行' },
       ],
+      check: [],
     },
     acad_dir: {
       office: '教務處', title: '教務主任',
@@ -1334,8 +1363,14 @@
       } else cfg.reviewTemplates = next;
       renderAll();
       touch();
-      const clsTip = p.office === '校長室' ? '校長免填檔號，直接按「💾 儲存並套用」即可！' : '確認檔號後按「💾 儲存並套用」即可！';
-      setMsg(`已套用「${p.title}」範例：${keep ? `您改過的意見都留著，另外補上 ${added} 個` : `${added} 個意見放`}在「我的會辦／核稿意見」，擬辦範本沒有動。${clsTip}`, 'ok');
+      const isP = p.office === '校長室';
+      const clsTip = isP ? '校長免填檔號，直接按「💾 儲存並套用」即可！' : '確認檔號後按「💾 儲存並套用」即可！';
+      setMsg(
+        isP
+          ? `已套用「${p.title}」範例：${keep ? `您改過的意見都留著，另外補上 ${added} 個` : `${added} 個意見放`}在「我的決行意見」（校長僅需決行、不需會辦／核稿）。${clsTip}`
+          : `已套用「${p.title}」範例：${keep ? `您改過的意見都留著，另外補上 ${added} 個` : `${added} 個意見放`}在「我的會辦／核稿意見」，擬辦範本沒有動。${clsTip}`,
+        'ok'
+      );
     });
   });
   document.querySelectorAll('[data-role-preset]').forEach((btn) => {
@@ -1384,8 +1419,8 @@
   }
 
   // ---------- 事件 ----------
-  $('#office').addEventListener('change', (e) => { cfg.office = e.target.value; touch(); });
-  $('#title').addEventListener('input', (e) => { cfg.title = e.target.value; e.target.classList.remove('bad'); touch(); });
+  $('#office').addEventListener('change', (e) => { cfg.office = e.target.value; renderReview(); touch(); });
+  $('#title').addEventListener('input', (e) => { cfg.title = e.target.value; e.target.classList.remove('bad'); renderReview(); touch(); });
   if ($('#create-url')) $('#create-url').addEventListener('input', (e) => { cfg.createUrl = e.target.value; e.target.classList.remove('bad'); refreshCreateUrlHint(); touch(); });
   if ($('#append-file-type')) $('#append-file-type').addEventListener('change', (e) => { cfg.appendFileType = e.target.checked; touch(); });
   if ($('#include-docno-main')) $('#include-docno-main').addEventListener('change', (e) => { cfg.includeDocNoInMain = e.target.checked; touch(); });

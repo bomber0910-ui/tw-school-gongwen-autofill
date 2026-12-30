@@ -513,14 +513,29 @@
     box.append(msg, act);
     box.hidden = false;
   }
+  function isPrincipalProfile() {
+    const p = globalThis.GW_PROFILE || {};
+    return p.office === '校長室' || /校長/.test(p.title || '');
+  }
   function renderLists() {
     for (const el of shadow.querySelectorAll('.gw-flps-here')) el.style.display = globalThis.GW_UI_BUTTONS?.flps === true ? '' : 'none';
     const mine = globalThis.GW_REVIEW_TEMPLATES || null;
     const hasReview = !!(mine && ((mine.co && mine.co.length) || (mine.check && mine.check.length)));
-    if (!hasReview && panelTab === 'review') panelTab = 'sign';
+    const isPrincipal = isPrincipalProfile();
+    const principalOnly = isPrincipal && hasReview;
+    if (principalOnly) panelTab = 'review';
+    else if (!hasReview && panelTab === 'review') panelTab = 'sign';
+    const headEl = $('.panel h2');
+    if (headEl) headEl.textContent = principalOnly ? '🟣 決行意見（自動填入意見欄）' : '✍ 簽辦範本（自動填便簽）';
+    const fabTxtEl = $('.fab-sign .fab-text');
+    if (fabTxtEl) fabTxtEl.textContent = principalOnly ? '一鍵決行意見' : '一鍵簽辦範本';
+    const clsEl = $('.cls');
+    if (clsEl) clsEl.hidden = principalOnly;
+    const noteEl = $('.note');
+    if (noteEl) noteEl.hidden = principalOnly;
     const tabsEl = $('.panel-tabs');
     if (tabsEl) {
-      tabsEl.hidden = !hasReview;
+      tabsEl.hidden = principalOnly || !hasReview;
       for (const b of tabsEl.querySelectorAll('.ptab')) {
         const on = b.dataset.tab === panelTab;
         b.classList.toggle('active', on);
@@ -538,15 +553,18 @@
     }
     fabBadge.textContent = '快速';
     fabBadge.classList.remove('warn');
-    $('.cls').innerHTML = C.map((c, i) => `<label><input type="radio" name="cls" value="${esc(c.cls)}" ${i === 0 ? 'checked' : ''}> ${esc(c.cls)} ${esc(c.name)}</label>`).join('');
+    $('.cls').innerHTML = principalOnly ? '' : C.map((c, i) => `<label><input type="radio" name="cls" value="${esc(c.cls)}" ${i === 0 ? 'checked' : ''}> ${esc(c.cls)} ${esc(c.name)}</label>`).join('');
     if (panelTab === 'review' && hasReview) {
       reviewItems = [...(mine.co || []), ...(mine.check || [])];
-      const groupHead = (i) => (i === 0 || reviewItems[i].kind !== reviewItems[i - 1].kind
-        ? `<div class="rv-group">${reviewItems[i].kind === 'co' ? '會辦意見' : '核稿意見'}</div>` : '');
+      const groupHead = (i) => {
+        if (principalOnly) return i === 0 ? '<div class="rv-group">決行意見</div>' : '';
+        return (i === 0 || reviewItems[i].kind !== reviewItems[i - 1].kind
+          ? `<div class="rv-group">${reviewItems[i].kind === 'co' ? '會辦意見' : '核稿意見'}</div>` : '');
+      };
       $('.list').innerHTML = reviewItems.map((t, i) =>
-        `${groupHead(i)}<button class="tpl rv" type="button" data-rv-i="${i}">${esc(t.label)}<small>內容：${esc(t.text.split('\n').join(' '))}｜${esc(t.level)}</small></button>`).join('') +
+        `${groupHead(i)}<button class="tpl rv" type="button" data-rv-i="${i}">${esc(t.label)}<small>內容：${esc(t.text.split('\n').join(' '))}${principalOnly ? '' : `｜${esc(t.level)}`}</small></button>`).join('') +
         '<button class="tpl gw-email-here" type="button"><small>✉ 轉寄此件 Email（純本機・Alt+Shift+E）</small></button>' +
-        '<button class="tpl gw-setup" type="button"><small>⚙ 修改會辦／核稿意見與檔號</small></button>';
+        `<button class="tpl gw-setup" type="button"><small>${principalOnly ? '⚙ 修改決行意見' : '⚙ 修改會辦／核稿意見與檔號'}</small></button>`;
       return;
     }
     const subj = readSubjectHint();

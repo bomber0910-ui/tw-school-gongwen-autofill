@@ -267,7 +267,7 @@ assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up
 assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
 
 // 19. 回歸測試（v0.5.4 整合豐裡 AI 與安全強化：flpsAI 預設關閉、allowFlps 背景雙重鎖、匯出隔離、即時銷毀 session）
-assert.strictEqual(manifest.version, '0.5.10', 'manifest.json version must be 0.5.10');
+assert.strictEqual(manifest.version, '0.5.11', 'manifest.json version must be 0.5.11');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-review.js')), 'missing flps-review.js');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-intake.js')), 'missing flps-intake.js');
 require(path.join(EXT, 'flps-review.js'));
@@ -347,6 +347,11 @@ Promise.all([
   assert.ok(/if \(job\.review && \(sendNextFrame\(\) \|\| hasTopMenu\('決行'\)\)\)/.test(edmsMainCode), 'GW_SIGN_FILL must route review opinion to approval dialog when 決行 is present');
   assert.ok(/if \(tChk && !tChk\.unified\)/.test(edmsMainCode), 'edms-main.js must refuse overwriting Hualien 3-section memo with review opinion');
   assert.ok(/ev\.data\.steps\.length === 1 && ev\.data\.steps\[0\] === '意見'/.test(edmsCode), 'edms.js must display clear manual-OK message after filling decision opinion');
+  // 28. 回歸測試（v0.5.11 校長模式精簡：免填檔號仍更新 GW_PROFILE、僅顯示「決行意見」、隱藏擬辦範本與分頁）
+  assert.ok(/if \(cfg\) root\.GW_PROFILE = \{ office: cfg\.office \|\| '', title: cfg\.title \|\| '' \};[\s\S]{0,160}const ok = !!\(cfg && Array\.isArray\(cfg\.templates\)/.test(stCode), 'sign-templates.js must update GW_PROFILE even when classes is empty (principal)');
+  assert.ok(/function isPrincipalProfile\(\)/.test(edmsCode) && /const principalOnly = isPrincipal && hasReview;/.test(edmsCode), 'edms.js must compute principalOnly mode');
+  assert.ok(/決行意見（自動填入意見欄）/.test(edmsCode) && /<div class="rv-group">決行意見<\/div>/.test(edmsCode), 'edms.js must rename label to 決行意見 for principal');
+  assert.ok(/const isPrincipalCfg =/.test(optionsCode) && /'我的決行意見'/.test(optionsCode) && /rv\.check = \[\]/.test(optionsCode), 'options.js must show only 決行意見 and auto-merge legacy check items for principal');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);

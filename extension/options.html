@@ -401,11 +401,11 @@ a.theme-btn { text-decoration: none; display: inline-flex; align-items: center; 
       </section>
 
       <section class="card" id="sec-rv" aria-labelledby="h-rv">
-        <h2 id="h-rv"><span class="no rv" aria-hidden="true">✍</span>我的會辦／核稿意見（選填）</h2>
-        <p class="hint">受會、會核公文列上紫色「✍ 會辦」選單裡的意見（各處室收到受會公文或主任核稿都能用）。跟上面的擬辦範本分開放，自己主辦的範本就不會混在一起。便簽已經有檔號時，檔號和決行層級都不更動，只填意見。</p>
+        <h2 id="h-rv"><span class="no rv" aria-hidden="true">✍</span><span id="h-rv-text">我的會辦／核稿意見（選填）</span></h2>
+        <p class="hint" id="rv-desc">受會、會核公文列上紫色「✍ 會辦」選單裡的意見（各處室收到受會公文或主任核稿都能用）。跟上面的擬辦範本分開放，自己主辦的範本就不會混在一起。便簽已經有檔號時，檔號和決行層級都不更動，只填意見。</p>
         <label class="opt-chk">
           <input type="checkbox" id="review-on">
-          <span><b>紫色「✍ 會辦」選單只顯示我在這一區設定的意見</b><small>打勾後會先帶出原本的四個意見，可以改、可以刪、可以加。「填好後自動傳送」一樣預設不勾，讓您看過再送</small></span>
+          <span><b id="rv-toggle-title">紫色「✍ 會辦」選單只顯示我在這一區設定的意見</b><small id="rv-toggle-sub">打勾後會先帶出原本的四個意見，可以改、可以刪、可以加。「填好後自動傳送」一樣預設不勾，讓您看過再送</small></span>
         </label>
         <p class="hint" id="rv-off-hint">目前沒有使用這一區，紫色選單維持原本的樣子：四個內建意見，加上您的擬辦範本。</p>
         <div id="rv-body" class="rv-body" hidden>
@@ -414,7 +414,7 @@ a.theme-btn { text-decoration: none; display: inline-flex; align-items: center; 
             <div class="tpl-list" id="rv-co"></div>
             <div class="row-act"><button class="btn" type="button" id="rv-add-co">＋ 新增會辦意見</button></div>
           </div>
-          <div class="rv-group" role="group" aria-labelledby="h-rv-check">
+          <div class="rv-group" id="rv-check-wrap" role="group" aria-labelledby="h-rv-check">
             <h3 id="h-rv-check">核稿意見 <small>自己處室的公文，陳核到您這裡時用</small></h3>
             <div class="tpl-list" id="rv-check"></div>
             <div class="row-act"><button class="btn" type="button" id="rv-add-check">＋ 新增核稿意見</button></div>
