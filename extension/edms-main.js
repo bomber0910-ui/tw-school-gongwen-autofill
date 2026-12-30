@@ -704,6 +704,7 @@
   // 便簽已經有不一樣的內容就先問；approved 是這次已經同意換掉的內容，沒有變就不重複問
   function confirmOverwrite(job, approved, steps) {
     const old = signText();
+    if (job.aiDraft && old) throw new Error('已有便簽，保留原稿。請先核對同案歷程。');
     if (!old || old === lastFilled || old === approved || templateLooks(fillPlaceholders(job.text || '')).includes(old)) return approved;
     const yes = window.confirm('這份公文的便簽已經寫了內容：\n「' + (old.length > 60 ? old.slice(0, 60) + '…' : old) + '」\n\n確定要用範本「' + (job.label || '範本') + '」換掉嗎？'
       + (job.autoSend ? '\n換掉後會接著自動傳送' : '') + '\n\n按「取消」會保留原本的內容，也不會送出');
@@ -855,7 +856,7 @@
       return el && el.closest ? el.closest(sel) : null;
     };
     d.addEventListener('click', (e) => {
-      if (closestEl(e.target, '#RadButtonOK')) markSubmitting();
+      if (e.isTrusted && closestEl(e.target, '#RadButtonOK')) markSubmitting();
       else if (closestEl(e.target, '#RadButtonCancel, [id*="Cancel"], [id*="Exit"]') || /^(?:離開|取消)$/.test((e.target && e.target.textContent || '').trim())) {
         pressedOk = false;
         if (submittingNotified) {
@@ -1224,6 +1225,7 @@
     if (ev.source !== window || !ev.data || ev.data.type !== 'GW_SIGN_FILL' || busy) return;
     busy = true;
     const job = ev.data.job || {};
+    if (job.aiDraft) { job.autoSend = false; job.sendOnly = false; job.allowDecisionSend = false; }
     const steps = [];
     let keepNo = false; // 會辦時便簽已有檔號：檔號與決行層級都不更動
     const reply = (ok, msg, fix, cancelled) => window.postMessage({ type: 'GW_SIGN_DONE', ok, msg, steps, fix, cancelled: !!cancelled }, POST_ORIGIN);

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>花蓮縣公文自動填入小幫手 v0.4.2｜互動式教學手冊</title>
+<title>花蓮縣公文自動填入小幫手 v0.5.1｜互動式教學手冊</title>
 <style>
 :root {
   --paper: #f6f3ec;
@@ -517,7 +517,7 @@ footer.foot {
   <div class="wrap">
     <div class="hero-top">
       <div class="brand">
-        <h1>花蓮縣公文自動填入小幫手 <span class="badge">v0.4.2 教學手冊</span></h1>
+        <h1>花蓮縣公文自動填入小幫手 <span class="badge">v0.5.1 教學手冊</span></h1>
         <p>林榮國小／豐裡國小封閉測試專用｜單一離線互動版（雙擊即開、可列印）</p>
       </div>
       <div class="hero-actions">
@@ -567,7 +567,7 @@ footer.foot {
 
       <div class="step-box" data-step-panel="1">
         <h3>步驟 1｜下載並解壓縮測試包</h3>
-        <p>將收到的 <code>hualien-Od-helper-v0.4.2.zip</code> 解壓縮到電腦固定位置（例如「文件」或桌面資料夾）。</p>
+        <p>將收到的 <code>hualien-Od-helper-v0.5.1.zip</code> 解壓縮到電腦固定位置（例如「文件」或桌面資料夾）。</p>
         <div class="callout warn"><strong>重要提醒：</strong>解壓縮後的資料夾<strong>請保留不要刪除或搬移</strong>，否則 Chrome 會找不到外掛而無法運作。</div>
       </div>
 
@@ -588,7 +588,7 @@ footer.foot {
       <div class="step-box" data-step-panel="4" hidden>
         <h3>步驟 4｜載入外掛資料夾</h3>
         <p>點左上角「<strong>載入未封裝項目</strong>」，選取步驟 1 解壓縮出來的資料夾（<strong>裡面直接看得到 <code>manifest.json</code> 的那一層</strong>）。</p>
-        <p>完成後清單會出現：<strong>「花蓮縣公文自動填入小幫手」</strong>（版本 <code>0.4.2</code>）。建議點 Chrome 右上角 🧩 拼圖圖示，將它釘選到工具列方便隨時開啟設定。</p>
+        <p>完成後清單會出現：<strong>「花蓮縣公文自動填入小幫手」</strong>（版本 <code>0.5.1</code>）。建議點 Chrome 右上角 🧩 拼圖圖示，將它釘選到工具列方便隨時開啟設定。</p>
       </div>
 
       <div class="step-box" data-step-panel="5" hidden>
@@ -640,23 +640,22 @@ footer.foot {
     <div class="card">
       <h2>可直接轉貼到 LINE 群組的更新通知</h2>
       <p class="lead">按右下方按鈕即可整段複製：</p>
-      <pre class="notice-box" id="line-template">【花蓮縣公文自動填入小幫手 v0.4.2 健檢強化更新】
-已完成全面健檢並更新測試包：
-✅ 補上小校常見「教導處」處室選項
-✅ 清理設定頁殘留他縣市網址與文字，對齊花蓮 TadNews 與無 debugger 安全說明
-✅ 強化「本文檔案」非 PDF 防呆，避免存檔與轉寄草稿誤判
-✅ 修正轉寄 Email「加入日曆」跳過含「辦理／研習」之舊公文發文日
-✅ 修正 Word 轉 PDF 本機元件名稱（tw.edu.hualien.gw_convert）並移除他縣市商店 ID
+      <pre class="notice-box" id="line-template">【花蓮縣公文自動填入小幫手 v0.5.1 安全強化與智慧推薦更新】
+本次整合豐裡國小實測精華並加入純本機智慧推薦：
+✅ 核心防呆：e.isTrusted 真人點擊確認、GDMS_LOGIN 逾時登出偵測、非 PDF 本文不誤拿附件充當本文
+✅ 純本機 8 類初審（flps-review.js）：自動擋下密件、限閱、性平、霸凌、個資與例外用語
+✅ 7 範本智慧置頂推薦 ＋ Chrome 內建本地 AI（Gemini Nano）自動偵測（舊電腦自動降級、零連網）
+✅ 選配「送到校務站（豐裡選用）」預設關閉，其他學校畫面維持清爽
 
 📥 更新步驟（封測期間請固定使用「同一個資料夾」，設定才會保留）：
-1. 下載新版「hualien-Od-helper-v0.4.2.zip」並解壓縮。
+1. 下載新版「hualien-Od-helper-v0.5.1.zip」並解壓縮。
 2. 將解壓縮後的檔案「覆蓋」到原本固定的同一個外掛資料夾（⚠️ 請勿新建版本資料夾，也不要刪除整個舊資料夾）。
 3. 打開 Chrome 網址列輸入：chrome://extensions/
 4. 找到原本的「花蓮縣公文自動填入小幫手」卡片，直接點右下角的「🔄 重新載入」圖示。
    （※ 請勿再按左上角「載入未封裝項目」，以免同時出現兩張卡片！）
 5. 已開啟的公文系統／校網分頁請按 F5 重新整理，即可套用新版！
 
-※ 若畫面上不小心出現兩張卡片，請將舊版卡片按「移除」，只留最新版 0.4.2。
+※ 若畫面上不小心出現兩張卡片，請將舊版卡片按「移除」，只留最新版 0.5.1。
 ※ 本工具非官方系統，送出／發布／歸檔確定仍請務必人工核對。</pre>
       <button type="button" class="btn pri" id="copy-line-template">📋 一鍵複製 LINE 更新通知</button>
     </div>
@@ -865,7 +864,7 @@ footer.foot {
 
 <footer class="foot">
   <div class="wrap">
-    花蓮縣公文自動填入小幫手 v0.4.2｜林榮國小・豐裡國小封閉測試版互動教學手冊<br>
+    花蓮縣公文自動填入小幫手 v0.5.1｜林榮國小・豐裡國小封閉測試版互動教學手冊<br>
     改作自 <a href="https://github.com/cagoooo/tw-school-gongwen-autofill" target="_blank" rel="noopener noreferrer">tw-school-gongwen-autofill</a>（MIT 授權・原著：阿凱老師・桃園市龍潭區石門國民小學）｜本頁面 100% 離線可用
   </div>
 </footer>

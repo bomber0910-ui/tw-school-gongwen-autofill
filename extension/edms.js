@@ -240,6 +240,7 @@
           <div class="case-banner" hidden role="status"></div>
           <div class="cls" role="radiogroup" aria-label="檔號"></div>
           <div class="list"></div>
+          <button type="button" class="tpl gw-flps-here" style="flex:none;display:none">送到校務站 <small>豐裡選用 · 預覽本文</small></button>
           <label class="note"><input type="checkbox" class="auto"> <span class="auto-label">填好後自動傳送（陳核／會辦／核稿，系統會先儲存）</span></label>
           <div class="first-guard" hidden role="status"></div>
         </div>
@@ -264,6 +265,7 @@
             <button class="guide-ok" type="button">我知道了</button>
           </div>
         </div>
+        <button class="gw-flps-here" type="button" style="display:none;padding:7px 11px;background:#fff;color:#155e56;border:1px solid #155e56;border-radius:14px">送到校務站</button>
         <button class="fab fab-archive" type="button" title="存查歸檔：自動執行「傳送歸檔 → 檔管人員」並完成確定">
           <span class="fab-icon" aria-hidden="true">🗄</span>
           <span class="fab-text">一鍵歸檔</span>
@@ -512,6 +514,7 @@
     box.hidden = false;
   }
   function renderLists() {
+    for (const el of shadow.querySelectorAll('.gw-flps-here')) el.style.display = globalThis.GW_UI_BUTTONS?.flps === true ? '' : 'none';
     const mine = globalThis.GW_REVIEW_TEMPLATES || null;
     const hasReview = !!(mine && ((mine.co && mine.co.length) || (mine.check && mine.check.length)));
     if (!hasReview && panelTab === 'review') panelTab = 'sign';
@@ -547,13 +550,72 @@
       return;
     }
     const subj = readSubjectHint();
-    const rec = globalThis.GW_RECOMMEND_TEMPLATE ? globalThis.GW_RECOMMEND_TEMPLATE(T, subj) : null;
+    const flpsRev = globalThis.FLPSReview && subj ? globalThis.FLPSReview.inspect('主旨：' + subj) : null;
+    const rec = (globalThis.GW_RECOMMEND_TEMPLATE ? globalThis.GW_RECOMMEND_TEMPLATE(T, subj) : null)
+      || (globalThis.HLLocalAI && flpsRev ? globalThis.HLLocalAI.recommendByReview(T, flpsRev) : null);
     const coTag = (t) => (globalThis.GW_CO_SUMMARY ? globalThis.GW_CO_SUMMARY(t) : (t.coUnit ? '＋會辦' + (t.coUnitParent || t.coUnit) : ''));
+    const ordered = rec ? [rec.index, ...T.map((_, i) => i).filter((i) => i !== rec.index)] : T.map((_, i) => i);
+    const canLocalAi = !!(globalThis.HLLocalAI && subj && flpsRev && flpsRev.key !== 'hold');
     $('.list').innerHTML = (rec ? `<div class="rec-note">✨ 本機推薦「<b>${esc(rec.label)}</b>」（${esc(rec.reason)}）</div>` : '') +
-      T.map((t, i) => `<button class="tpl${rec && rec.index === i ? ' rec' : ''}" type="button" data-i="${i}">${rec && rec.index === i ? '<span class="rec-pill">推薦</span>' : ''}${esc(t.label)}<small>內容：${esc(t.text.split('\n').join(' '))}｜${esc(t.level)}${esc(coTag(t))}</small></button>`).join('') +
+      ordered.map((i) => {
+        const t = T[i];
+        return `<button class="tpl${rec && rec.index === i ? ' rec' : ''}" type="button" data-i="${i}">${rec && rec.index === i ? '<span class="rec-pill">推薦</span>' : ''}${esc(t.label)}<small>內容：${esc(t.text.split('\n').join(' '))}｜${esc(t.level)}${esc(coTag(t))}</small></button>`;
+      }).join('') +
+      (canLocalAi ? '<button class="tpl gw-local-ai-here" type="button" hidden><small>✨ 本地 AI 潤飾擬辦草稿（不出電腦・需人工確認）</small></button>' : '') +
       '<button class="tpl gw-email-here" type="button"><small>✉ 轉寄此件 Email（純本機・Alt+Shift+E）</small></button>' +
       '<button class="tpl gw-setup" type="button"><small>⚙ 修改我的範本與檔號</small></button>';
+    const aiBtn = $('.gw-local-ai-here');
+    if (aiBtn && globalThis.HLLocalAI) {
+      globalThis.HLLocalAI.checkAvailability().then((st) => {
+        if (st === 'available' && aiBtn.isConnected) aiBtn.hidden = false;
+      }).catch(() => {});
+      aiBtn.addEventListener('click', async (e) => {
+        e.preventDefault(); e.stopPropagation();
+        if (!e.isTrusted) return;
+        const origHtml = aiBtn.innerHTML;
+        aiBtn.disabled = true;
+        aiBtn.textContent = '✨ 本地 AI 草擬中…';
+        try {
+          const base = rec && T[rec.index] ? T[rec.index].text : (T[0] ? T[0].text : '');
+          const r = await globalThis.HLLocalAI.suggestDraft({
+            title: subj,
+            baseTemplate: base,
+            reviewTitle: flpsRev ? flpsRev.title : '',
+          });
+          if (!r || !r.ok) {
+            say((r && r.error) || '本地 AI 無法產生建議，請直接點選上方範本', true, 7000);
+          } else {
+            const edited = window.prompt('✨ 本地 AI 擬辦草稿（純本機產生，可自行修改；按確定後只填入便簽，不會自動送出）：', r.text);
+            if (edited && edited.trim()) {
+              const cls = shadow.querySelector('input[name=cls]:checked')?.value;
+              const c = C.find((x) => x.cls === cls) || C[0];
+              const level = (rec && T[rec.index] && T[rec.index].level) || (T[0] && T[0].level) || '第二層決行';
+              if (c) run({ docNo: pageDocNo(), text: edited.trim(), level, fileClass: c.cls, caseNo: c.caseNo, label: '本地AI草稿', autoSend: false, allowDecisionSend: false, aiDraft: true });
+            }
+          }
+        } finally {
+          aiBtn.disabled = false;
+          aiBtn.innerHTML = origHtml;
+        }
+      });
+    }
   }
+  for (const btn of shadow.querySelectorAll('.gw-flps-here')) btn.addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (!e.isTrusted || globalThis.GW_UI_BUTTONS?.flps !== true) return;
+    const id = pageDocNo(), cls = shadow.querySelector('input[name=cls]:checked')?.value;
+    const c = C.find((x) => x.cls === cls), signing = btn.closest('.mode-sign') && panelTab === 'sign';
+    const levels = [...new Set(T.map((x) => x.level).filter(Boolean))];
+    setPanelOpen(false);
+    globalThis.GW_FLPS?.fromEditor(signing && id && c && levels.length ? {
+      id, levels, cls: c.cls + '/' + c.caseNo,
+      fill: (text, level) => {
+        if (running || pageDocNo() !== id || !levels.includes(level) || !text.trim() || text.length > 500 || globalThis.FLPSReview?.restricted(text)) return false;
+        run({ docNo: id, text, level, fileClass: c.cls, caseNo: c.caseNo, label: '初審擬辦', autoSend: false, allowDecisionSend: false, aiDraft: true });
+        return true;
+      },
+    } : null);
+  });
   renderLists();
   (globalThis.GW_CONFIG_READY || Promise.resolve()).then(renderLists);
   globalThis.addEventListener('gw-config-changed', renderLists);

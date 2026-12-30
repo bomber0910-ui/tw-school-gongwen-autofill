@@ -90,7 +90,7 @@
     return { field: 'unit', tpl: String(t.label || ''), unit: bad.unit, msg: `「${bad.unit}」是範例字，請改成貴校實際會辦對象的全名` };
   };
 
-  const DEFAULT_UI_BUTTONS = { post: true, save: true, email: true, sign: true, archive: true };
+  const DEFAULT_UI_BUTTONS = { post: true, save: true, email: true, sign: true, archive: true, flps: false };
   function normUiButtons(u) {
     const out = { ...DEFAULT_UI_BUTTONS };
     if (u && typeof u === 'object') {

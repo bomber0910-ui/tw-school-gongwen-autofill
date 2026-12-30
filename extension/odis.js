@@ -38,7 +38,7 @@
   async function fetchEattDoc(gdocPk, govFk) {
     const url = EATT_PAGE + '?GDOC_PK=' + gdocPk + '&GOV_FK=' + govFk + '&LINK_DB=';
     const r = await fetch(url, { credentials: 'include' });
-    if (!r.ok) throw new Error('公文系統回應 ' + r.status + '（可能已登出）');
+    if (/GDMS_LOGIN/i.test(r.url) || !r.ok) throw new Error('公文系統回應 ' + r.status + '（可能已登出）');
     return new DOMParser().parseFromString(await r.text(), 'text/html');
   }
 
@@ -51,7 +51,7 @@
       const url = DOWNLOAD + '?cGOV_FK=' + encodeURIComponent(gov) + '&cGDOC_PK=' + encodeURIComponent(it.pk) +
         '&cEATT_FileName=' + encodeURIComponent(it.name);
       const r = await fetch(url, { credentials: 'include' });
-      if (!r.ok) throw new Error(`下載「${it.name}」失敗（${r.status}）`);
+      if (/GDMS_LOGIN/i.test(r.url) || /text\/html/i.test(r.headers.get('content-type') || '') || !r.ok) throw new Error(`下載「${it.name}」失敗（${r.status}）`);
       const buf = await r.arrayBuffer();
       if (!buf.byteLength) throw new Error(`「${it.name}」是空檔案`);
       files.push({ name: it.name, type: mimeOf(it.name), size: buf.byteLength, b64: toBase64(buf) });
@@ -59,9 +59,9 @@
     return files;
   }
 
-  function sendToBackground(action, meta, files) {
+  function sendToBackground(action, meta, files, aiReview = false) {
     return new Promise((resolve, reject) => {
-      chrome.runtime.sendMessage({ type: 'GW_HANDOFF', action, meta, files }, (res) => {
+      chrome.runtime.sendMessage({ type: 'GW_HANDOFF', action, meta, files, aiReview }, (res) => {
         if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
         if (!res || !res.ok) return reject(new Error((res && res.error) || '擴充功能沒有回應'));
         resolve(res);
@@ -183,7 +183,7 @@
         cursor: pointer; border: 1px solid #8a4b08; background: #fdf6ec; color: #6b4a1c; white-space: nowrap; vertical-align: middle; }
       .gw-opt-btn:hover { background: #f6e6cf; }
       .gw-ver { font: 11px/1.2 "Microsoft JhengHei", sans-serif; color: #4b5563; margin-left: 6px; vertical-align: middle; opacity: .82; }
-      html.gw-compact .gw-btns .gw-btn.save, html.gw-compact .gw-btns .gw-btn.email { display: none !important; }
+      html.gw-hide-flps .gw-btn.flps, html.gw-compact .gw-btns .gw-btn.flps, html.gw-compact .gw-btns .gw-btn.save, html.gw-compact .gw-btns .gw-btn.email { display: none !important; }
       .gw-btn.more { display: none; background: #475569; border-color: #475569; padding: 1px 7px; font-weight: 700; }
       html.gw-compact .gw-btns .gw-btn.more { display: inline-block; }
       .gw-more-menu { position: absolute; z-index: 2147483040; background: #fff; border: 1.5px solid #475569; border-radius: 8px; box-shadow: 0 8px 22px rgba(0,0,0,.26); padding: 5px; display: grid; gap: 4px; min-width: 118px; }
@@ -210,6 +210,54 @@
     (doc.head || doc.documentElement).appendChild(st);
   }
 
+  // Only inspect rows of the currently visible list. The snapshot is invalid after a tab change.
+  function reviewRows(doc, anchor) {
+    if (!anchor) return [];
+    const table = anchor.closest('table'), href = location.href, tab = activeTabLabel(doc);
+    const archiveRows = new Set(isCommitList() ? getArchiveCandidates(doc).map((x) => x.tr) : []);
+    return listRows(doc).filter((tr) => tr.closest('table') === table && tr.getClientRects().length && tr.querySelector('.gw-btns')).map((tr) => {
+      const id = rowMeta(tr).docNo;
+      const signature = () => tr.querySelector('a[onclick*="EDOCWinOpen"]')?.getAttribute('onclick') || '';
+      const sig = signature(), m = sig.match(/EDOCWinOpen\('([^']+)'\s*,\s*'([^']+)'/);
+      const valid = () => tr.isConnected && tr.getClientRects().length && location.href === href && activeTabLabel(doc) === tab && rowMeta(tr).docNo === id && signature() === sig;
+      const blocked = () => globalThis.FLPSReview?.restricted(tr.innerText);
+      const conflict = () => !!readSupervisorNote(tr) || /已存稿|已決行|已送出|未決行|已有簽稿|簽[1-9]|退文|待補正/.test(tr.innerText);
+      const archive = isCommitList();
+      const candidate = archive && archiveRows.has(tr);
+      const load = async () => {
+        if (!valid() || !m || blocked()) throw Error('row');
+        const edoc = await fetchEattDoc(m[1], m[2]);
+        if (!valid() || !edoc.querySelector('#DL_EattList')) throw Error('login');
+        const files = parseEattDoc(edoc);
+        return { ...files, meta: rowMeta(tr), restricted: blocked() || globalThis.FLPSReview?.restricted(edoc.body?.textContent) };
+      };
+      return {
+        id, sig, selected: tr === anchor, valid, blocked, conflict, archive, candidate, archiveDialog: () => openBatchArchiveModal(doc),
+        risk: () => globalThis.FLPSReview?.risk(rowMeta(tr).subject),
+        read: async () => { const job = await load(); return globalThis.GW_FLPS?.read(job, downloadFiles); },
+        save: async (original, proceed) => {
+          const job = await load();
+          if (job.restricted || job.items.filter((x) => /_print\.pdf$/i.test(x.name)).length !== 1 || !valid()) throw Error('guard');
+          if (!proceed() || job.items.some((f) => globalThis.FLPSReview?.restricted(f.name) || globalThis.FLPSReview?.risk(f.name))) throw Error('guard');
+          const main = job.items.find((f) => /_print\.pdf$/i.test(f.name));
+          const [body] = await downloadFiles(job.gov, [main]);
+          const again = await globalThis.GW_FLPS?.read(job, async () => [body]);
+          if (!original || again?.docs?.[0]?.text !== original || !proceed()) throw Error('changed');
+          const files = [];
+          for (const file of job.items) {
+            if (!proceed() || !valid() || blocked()) throw Error('guard');
+            files.push(file === main ? body : (await downloadFiles(job.gov, [file]))[0]);
+          }
+          if (!proceed() || !valid() || blocked()) throw Error('guard');
+          const result = await sendToBackground('save', job.meta, files, true);
+          if (result.saved !== files.length) throw Error('incomplete');
+          return result;
+        },
+        focus: () => { if (valid()) { tr.scrollIntoView({ block: 'center' }); tr.animate([{ backgroundColor: '#ffdf88' }, { backgroundColor: 'transparent' }], { duration: 2500 }); } },
+      };
+    });
+  }
+
   function makeButtons(doc, getJob) {
     const wrap = doc.createElement('span');
     wrap.className = 'gw-btns';
@@ -228,6 +276,11 @@
     emailBtn.className = 'gw-btn email';
     emailBtn.textContent = '✉ 轉寄';
     emailBtn.title = '純本機讀取本文與附件（不亂存下載夾），整理成 Email 草稿方便轉寄同仁';
+    const flps = doc.createElement('button');
+    flps.type = 'button';
+    flps.className = 'gw-btn flps';
+    flps.textContent = '送到校務站';
+    flps.title = '豐裡選用：本機初審與收文分流，僅預覽一般本文，不發布公告';
     const moreBtn = doc.createElement('button');
     moreBtn.type = 'button';
     moreBtn.className = 'gw-btn more';
@@ -237,15 +290,24 @@
     const msg = doc.createElement('span');
     msg.className = 'gw-msg';
     msg.setAttribute('role', 'status');
-    wrap.append(post, save, emailBtn, moreBtn, msg);
+    wrap.append(post, save, emailBtn, flps, moreBtn, msg);
 
     const run = async (e, action) => {
       e.preventDefault();
       e.stopPropagation(); // 不要觸發公文清單本身的點選選單
-      post.disabled = save.disabled = emailBtn.disabled = true;
+      post.disabled = save.disabled = emailBtn.disabled = flps.disabled = moreBtn.disabled = true;
       const setMsg = (t) => { msg.textContent = t; };
       try {
         setMsg('讀取中…');
+        if (action === 'flps') {
+          if (!e.isTrusted || globalThis.GW_UI_BUTTONS?.flps !== true) return;
+          const line = wrap.closest('tr');
+          const locked = globalThis.FLPSReview?.restricted(line?.innerText);
+          const job = locked ? { restricted: true } : await getJob(setMsg);
+          await globalThis.GW_FLPS?.fromList(job, (gov, main) => downloadFiles(gov, main, setMsg), () => reviewRows(doc, line));
+          setMsg('');
+          return;
+        }
         const { meta, gov, items } = await getJob(setMsg);
         const files = await downloadFiles(gov, items, setMsg);
         if (action === 'email') {
@@ -278,12 +340,13 @@
         setMsg('✗ ' + (err && err.message ? err.message : err));
         if (globalThis.GW_DIAG) msg.append(' ', GW_DIAG.button(doc, { place: 'list', err }, 'gw-btn'));
       } finally {
-        post.disabled = save.disabled = emailBtn.disabled = false;
+        post.disabled = save.disabled = emailBtn.disabled = flps.disabled = moreBtn.disabled = false;
       }
     };
     post.addEventListener('click', (e) => run(e, 'post'));
     save.addEventListener('click', (e) => run(e, 'save'));
     emailBtn.addEventListener('click', (e) => run(e, 'email'));
+    flps.addEventListener('click', (e) => run(e, 'flps'));
     moreBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -732,6 +795,8 @@
     for (const k of ['post', 'save', 'email', 'sign', 'archive']) {
       document.documentElement.classList.toggle('gw-hide-' + k, u[k] === false);
     }
+    // 豐裡校務站／本機初審預設關閉，僅在設定頁明確勾選時顯示
+    document.documentElement.classList.toggle('gw-hide-flps', u.flps !== true);
   }
   applyUiButtons();
   (globalThis.GW_CONFIG_READY || Promise.resolve()).then(applyUiButtons);

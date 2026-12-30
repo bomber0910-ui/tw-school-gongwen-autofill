@@ -394,7 +394,7 @@ async function saveCopies(meta, files, nameOpts = {}) {
     await chrome.downloads.download({
       url: `data:${f.type || 'application/octet-stream'};base64,${f.b64}`,
       filename: `${folder}/${names[i]}`,
-      conflictAction: 'overwrite',
+      conflictAction: nameOpts.keepExisting ? 'uniquify' : 'overwrite',
       saveAs: false,
     });
     n++;
@@ -430,7 +430,7 @@ async function handleHandoff(msg) {
     saveFolderFormat: (cfg.gwConfig && cfg.gwConfig.saveFolderFormat) || 'docno_title',
   };
   if (action === 'save' || (action === 'post' && cfg.saveCopy !== false)) {
-    ({ saved, folder } = await saveCopies(meta, files, nameOpts));
+    ({ saved, folder } = await saveCopies(meta, files, { ...nameOpts, keepExisting: msg.aiReview === true }));
   }
   if (action === 'post') {
     const id = Date.now();
@@ -617,7 +617,11 @@ async function prepareEmail(msg) {
     if (!main && P.isMainDocName(f.name) && /\.pdf$/i.test(f.name)) main = f;
     kept.push(f);
   }
-  if (!main && kept.length) main = kept.find((f) => /\.pdf$/i.test(f.name)) || null;
+  // 非 PDF 本文不可讓任一附件變成本文；保留原有清單資料及所有附件。
+  if (!main && !kept.some((f) => /_print\.|本文/i.test(f.name))) {
+    const candidates = kept.filter((f) => /\.pdf$/i.test(f.name) && !/_ATTACH\d*|附件/i.test(f.name));
+    if (candidates.length === 1 && kept.length === 1 && /(?:公文|來文|函稿)/.test(candidates[0].name)) main = candidates[0];
+  }
   if (main && lib) {
     try {
       const pdf = await P.readPdf(lib, b64ToBytes(main.b64), { maxPages: 10 });
@@ -781,8 +785,36 @@ async function openHlcDraft() {
   return { ok: true, url };
 }
 
+// Only the selected ODIS main PDF. Never infer the body from an attachment.
+async function readFlpsMain(msg, sender) {
+  if (!sender.url || new URL(sender.url).origin !== 'https://odis.hl.gov.tw') return { ok: false };
+  const f = msg.file, P = self.GongwenParser;
+  if (!P || !self.pdfjsLib || !f || !(P.isMainDocName(f.name) && /\.pdf$/i.test(f.name)) || typeof f.b64 !== 'string' || f.b64.length > 16777216) return { ok: false };
+  const data = b64ToBytes(f.b64);
+  if (String.fromCharCode(...data.slice(0, 5)) !== '%PDF-') return { ok: false };
+  const pdf = await P.readPdf(self.pdfjsLib, data, { maxPages: 30 });
+  if (pdf.numPages > 30 || !pdf.pages.length || pdf.pages.some((p) => !p.items.length)) return { ok: false };
+  const raw = P.pdfPlainText(pdf).normalize('NFKC').replace(/[\s\u200b-\u200f\ufeff]/g, '');
+  if (/限閱|密件|機密|(?:密等(?:及解密條件或保密期限)?|保密期限|密別)[:：]*(?:密(?!等)|極機密|絕對機密|機密)/.test(raw)) return { ok: false, blocked: true };
+  const text = P.buildLines(pdf).map((l) => l.text).join('\n').trim();
+  return text ? { ok: true, text } : { ok: false };
+}
+
+async function flpsReview(msg, sender) {
+  const allowed = ['fund', 'reply', 'meeting', 'announce', 'inform', 'deadline', 'apply', 'settle', 'attachment', 'approval'];
+  if (sender.id !== chrome.runtime.id || !sender.tab || !['https://odis.hl.gov.tw', 'https://edms.hl.gov.tw'].includes(new URL(sender.url).origin)
+      || !Array.isArray(msg.tags) || !msg.tags.length || msg.tags.length > 10 || !msg.tags.every((t) => allowed.includes(t))) return { ok: false };
+  try {
+    const r = await chrome.runtime.sendNativeMessage('tw.edu.hualien.flps_advice', { v: 1, tags: msg.tags });
+    if (r?.ok === true && (r.pick === 'hold' || msg.tags.includes(r.pick))) return { ok: true, pick: r.pick };
+  } catch (e) { /* offline fallback */ }
+  return { ok: false };
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  const job = msg && msg.type === 'GW_OPEN_OPTIONS' ? openOptions(msg.fix)
+  const job = msg?.type === 'FLPS_REVIEW' ? flpsReview(msg, sender)
+    : msg && msg.type === 'GW_FLPS_READ_MAIN' ? readFlpsMain(msg, sender)
+      : msg && msg.type === 'GW_OPEN_OPTIONS' ? openOptions(msg.fix)
     : msg && msg.type === 'GW_HANDOFF' ? handleHandoff(msg)
     : msg && msg.type === 'GW_OPEN_HLC_DRAFT' ? openHlcDraft()
     : msg && msg.type === 'GW_TAKE' ? handleTake()

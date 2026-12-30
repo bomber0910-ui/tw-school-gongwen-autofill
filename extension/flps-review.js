@@ -1,0 +1,55 @@
+(() => {
+ 'use strict';
+ const rules={
+  settle:/核銷|結報|繳回餘款/, approval:/核定|核撥/, apply:/申請|提報計畫/, fund:/經費|補助|預算|請款|核銷|核撥|結報/,
+  reply:/回覆|函復|函覆|回復|填報|填送|繳交|報送|回傳|檢送.{0,12}到校|回報|查填|復函/,
+  meeting:/開會|會議|出席|研習|座談|參加/, announce:/轉知|公告|宣導|周知|轉達/,
+  deadline:/限辦|期限|截止|日前|前完成|前回|前填|前送|前繳|前報|限期|文到.{0,6}日內/,
+  inform:/存參|存查|參考|備查|知悉/
+ };
+ const advice={
+   settle:['核銷結報','擬核對核定函、支用憑證與結報期限，會請主計協助辦理。'],
+   approval:['核定追蹤','擬核對核定內容及執行期程，依核定事項列管。'],
+   apply:['申請作業','擬確認申請資格、應備表件及截止日，彙整資料後陳核。'],
+   fund:['經費管考','擬比對原計畫及經費來源，確認應辦事項與時程後列管。'],
+   reply:['限辦回覆','擬彙整所需資料，核對回覆期限與送件方式後陳核。'],
+   meeting:['會議活動','擬確認出席人員、報名期限與活動時間，依核示辦理。'],
+   announce:['轉知宣導','擬核對適用對象與附件後，轉知相關人員參考。'],
+   inform:['存參候選','擬陳閱後存參。']
+ };
+ const compact=t=>String(t||'').normalize('NFKC').replace(/[\s\u200B-\u200F\uFEFF]/g,'');
+ const restricted=t=>/限閱|密件|機密|(?:密等(?:及解密條件或保密期限)?|保密期限|密別)[:：]*密(?!等)|密不錄由|限本人閱/.test(compact(t));
+ const risk=t=>/最速件|特別件|災損|防災|颱風|停課|緊急|資安事件|個案|陳情|申訴|性平|霸凌|家暴|兒少保護|身分證|名冊|個資|[A-Z][1289]\d{8}|09\d{8}/i.test(compact(t));
+ const hold=why=>({key:'hold',title:'人工核對',why,note:'',tags:[]});
+ function inspect(text,{attachment=false,conflict=false}={}){
+   const s=compact(text);
+   if(restricted(s))return hold('密件或限閱，請回原系統');
+   if(conflict)return hold('已有辦理紀錄、批示或簽稿，請先查同案歷程');
+   if(risk(s))return hold('涉及急件、個資或敏感事項');
+   if(s.length>45000||!s.match(/主旨:?.{4,}/))return hold('本文不完整或未辨識主旨');
+   if(/免予?回[覆復]|無須|無需|毋須|不必|更正|作廢|撤銷|取消|展延|延期|暫緩|另案/.test(s))return hold('含例外或變更用語');
+   const tags=Object.keys(rules).filter(k=>rules[k].test(s));
+   if(attachment||/附件:(?!無|0|正本|副本).{1}/.test(s))tags.push('attachment');
+   const key=tags.find(k=>advice[k]);
+   if(!key||key==='inform'&&(tags.length>1||/請.{0,18}(辦理|協助|配合|提供|辦妥|查明|協查|派員|填|送|依|於|轉)|應辦|報名|邀請|務必/.test(s)))return hold('無法排除另有應辦事項');
+   const dates=[...new Set(s.match(/(?:(?:\d{3,4}年)?\d{1,2}月\d{1,2}日|\d{3,4}[./-]\d{1,2}[./-]\d{1,2})(?:[（(]星期[一二三四五六日][）)])?(?:(?:上|下)午)?(?:\d{1,2}時(?:\d{1,2}分)?|\d{1,2}:\d{2})?/g)||[])];
+   const why=[tags.filter(t=>advice[t]).map(t=>advice[t][0]).join('、'),tags.includes('deadline')?'須核對期限':'',tags.includes('attachment')?'附件未判讀':'',dates.length?'原文日期（含發文日） '+dates.slice(0,6).join('、'):''].filter(Boolean).join(' · ');
+   return {key,tags,title:advice[key][0],note:advice[key][1],why};
+ }
+ async function evaluate(text,meta,useCli){
+   const r=inspect(text,meta);
+   if(!r.note||!useCli)return r;
+   try{
+     const result=await chrome.runtime.sendMessage({type:'FLPS_REVIEW',tags:r.tags});
+     if(result?.ok&&result.pick==='hold')return hold('CLI 建議保留，請核對');
+     if(result?.ok&&r.tags.includes(result.pick)&&advice[result.pick]){
+       if(result.pick!==r.key)return hold('CLI 與本機建議不同，請核對');
+       r.why='CLI 複核一致 · '+r.why;
+       return r;
+     }
+   }catch{}
+   r.why='CLI 未能核對，僅本機建議 · '+r.why;r.offline=true;
+   return r;
+ }
+ globalThis.FLPSReview={inspect,evaluate,restricted,risk,hold};
+})();

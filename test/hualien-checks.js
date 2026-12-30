@@ -266,9 +266,46 @@ const guideHtml = fs.readFileSync(path.join(ROOT, 'hualien', '花蓮縣公文自
 assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up blocker FAQ');
 assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
 
-if (failures.length) {
-  console.error('Hualien checks FAILED:\n' + failures.join('\n'));
-  process.exit(1);
-}
+// 19. 回歸測試（v0.5.1 整合豐裡安全強化與本機初審模組，預設關閉不影響他校）
+assert.strictEqual(manifest.version, '0.5.1', 'manifest.json version must be 0.5.1');
+assert.ok(fs.existsSync(path.join(EXT, 'flps-review.js')), 'missing flps-review.js');
+assert.ok(fs.existsSync(path.join(EXT, 'flps-intake.js')), 'missing flps-intake.js');
+require(path.join(EXT, 'flps-review.js'));
+const flpsR = globalThis.FLPSReview;
+assert.strictEqual(flpsR.inspect('主旨：召開本縣研習會議。說明：請準時出席。').key, 'meeting', 'flps-review should classify meeting');
+assert.strictEqual(flpsR.inspect('密件\n主旨：測試').key, 'hold', 'flps-review must block restricted docs');
+assert.strictEqual(flpsR.inspect('主旨：性平事件調查通知').key, 'hold', 'flps-review must hold sensitive docs');
+assert.ok(/e\.isTrusted\s*&&\s*closestEl\(e\.target,\s*'#RadButtonOK'\)/.test(edmsMainCode), 'edms-main.js must require trusted human click for #RadButtonOK');
+assert.ok(/if \(job\.aiDraft\)\s*\{\s*job\.autoSend = false;/.test(edmsMainCode), 'edms-main.js must disable autoSend for aiDraft');
+const stCode = fs.readFileSync(path.join(EXT, 'sign-templates.js'), 'utf8');
+assert.ok(/DEFAULT_UI_BUTTONS[\s\S]{0,80}flps:\s*false/.test(stCode), 'flps button must default to false for county-wide release');
+assert.ok(/GDMS_LOGIN/.test(odisCode), 'odis.js must detect GDMS_LOGIN redirect on expired session');
 
-console.log(`HUALIEN_CHECKS_PASSED (${jsFiles.length} JS files scanned, manifest v${manifest.version})`);
+// 20. 回歸測試（純本地 AI local-ai.js：零連網、密件／個資必擋、舊電腦安全降級、範本智慧置頂）
+const localAiCode = fs.readFileSync(path.join(EXT, 'local-ai.js'), 'utf8');
+assert.ok(!/\bfetch\(|XMLHttpRequest|\.innerHTML\s*=|openai\.com|generativelanguage\.googleapis|anthropic\.com/i.test(localAiCode), 'local-ai.js must be 100% local with zero network calls or innerHTML');
+require(path.join(EXT, 'local-ai.js'));
+const LA = globalThis.HLLocalAI;
+const sampleTpls = [
+  { label: '網路公告周知', text: '網路公告周知' },
+  { label: '擬存參', text: '擬存參' },
+  { label: '出差研習（公差假出席）', text: '職將報名參加研習' },
+];
+assert.strictEqual(LA.recommendByReview(sampleTpls, { key: 'meeting', title: '會議活動' }).index, 2, 'local-ai recommendByReview must pick meeting template');
+assert.strictEqual(LA.recommendByReview(sampleTpls, { key: 'announce', title: '轉知宣導' }).index, 0, 'local-ai recommendByReview must pick announce template');
+assert.strictEqual(LA.recommendByReview(sampleTpls, { key: 'inform', title: '存參候選' }).index, 1, 'local-ai recommendByReview must pick inform template');
+assert.strictEqual(LA.recommendByReview(sampleTpls, { key: 'hold', title: '人工核對' }), null, 'local-ai must NOT recommend for hold');
+Promise.all([
+  LA.checkAvailability().then((st) => assert.strictEqual(st, 'unavailable', 'should gracefully return unavailable in Node')),
+  LA.suggestDraft({ title: '密件\n測試公文' }).then((r) => assert.ok(r && r.blocked === true, 'restricted doc must be blocked before AI')),
+  LA.suggestDraft({ title: '一般研習通知' }).then((r) => assert.ok(r && r.unavailable === true, 'missing Chrome Nano must degrade gracefully')),
+]).then(() => {
+  if (failures.length) {
+    console.error('Hualien checks FAILED:\n' + failures.join('\n'));
+    process.exit(1);
+  }
+  console.log(`HUALIEN_CHECKS_PASSED (${jsFiles.length} JS files scanned, manifest v${manifest.version})`);
+}).catch((err) => {
+  console.error('Hualien async checks FAILED:', err);
+  process.exit(1);
+});
