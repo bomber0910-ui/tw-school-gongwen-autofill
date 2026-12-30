@@ -185,7 +185,7 @@
 
   function extractFirstEventDate(data) {
     // 跳過「依據、字第、號函」等舊公文發文日引用句，避免誤當活動日期（阿凱老師 Issue #6 實測建議）
-    const RE_REF = /(?:依\s*據|字\s*第|號\s*函|函\s*示|函\s*知|函\s*轉|發文日期|收文日期|奉\s*核)/;
+    const RE_REF = /(?:依\s*據|字\s*第|號\s*函|函\s*示|函\s*知|函\s*轉|發文日期|收文日期|發\s*文|奉\s*核|諒\s*達|計\s*達)/;
     const RE_EVENT_HINT = /(?:活動|研習|會議|報名|截止|期限|日期|時間|辦理|舉行)/;
     const chunks = (data.paragraphs || []).flatMap((p) => String(p).split(/[。；;]+/)).map((s) => s.trim()).filter(Boolean);
     const nonRef = chunks.filter((c) => !RE_REF.test(c));

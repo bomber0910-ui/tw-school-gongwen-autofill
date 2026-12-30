@@ -327,6 +327,11 @@ Promise.all([
   assert.ok(/flps-intake\.js/.test(privacyMd) && /非純本機/.test(privacyMd), 'PRIVACY.md must disclose external intake flow');
   assert.ok(/10 個純英文分類旗標/.test(privacyMd), 'PRIVACY.md must disclose win-agy-cli tag-only design');
   assert.ok(/使用生成式 AI 參考指引/.test(privacyMd), 'PRIVACY.md must reference Executive Yuan generative AI guidelines');
+  // 24. 回歸測試（GEMINI.md 8 條鐵律收斂：教學手冊版號必同步、移除不可達自動點確定文案、hlc-news 引用句規則對齊）
+  assert.ok(guideHtml.includes(`v${manifest.version}｜互動式教學手冊`), `tutorial guide title must match manifest v${manifest.version}`);
+  assert.ok(guideHtml.includes(`hualien-Od-helper-v${manifest.version}.zip`), `tutorial guide zip reference must match v${manifest.version}`);
+  assert.ok(!/並自動按下「確定」/.test(edmsMainCode), 'edms-main.js must NOT contain stale auto-click OK message');
+  assert.ok(/諒\\s\*達/.test(hlcNewsCode) && /計\\s\*達/.test(hlcNewsCode) && /發\\s\*文/.test(hlcNewsCode), 'hlc-news.js RE_REF must align with parser.js');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);

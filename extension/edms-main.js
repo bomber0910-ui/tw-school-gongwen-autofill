@@ -955,7 +955,7 @@
         }
         window.postMessage({ type: 'GW_ARCHIVE_ASK', msg: `已核對：${what}。請確認後親自點擊紅框的「確定」完成簽章送出。` }, POST_ORIGIN);
       } else {
-        window.postMessage({ type: 'GW_ARCHIVE_ASK', msg: `${note}已核對（${what}）並自動按下「確定」，憑證簽章送出中…` }, POST_ORIGIN);
+        window.postMessage({ type: 'GW_ARCHIVE_ASK', msg: `${note}已核對：${what}。請確認後親自點擊「確定」完成簽章送出…` }, POST_ORIGIN);
       }
       // 同時偵測按下確定後公文系統跳出的錯誤提示窗（如 P11 讀卡失敗、憑證錯誤），並等到憑證簽章小窗、傳送框、PostBack 與本頁送出選單都真正結束才算完成
       let settledSince = 0;
