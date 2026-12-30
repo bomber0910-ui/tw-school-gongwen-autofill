@@ -267,7 +267,7 @@ assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up
 assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
 
 // 19. 回歸測試（v0.5.4 整合豐裡 AI 與安全強化：flpsAI 預設關閉、allowFlps 背景雙重鎖、匯出隔離、即時銷毀 session）
-assert.strictEqual(manifest.version, '0.5.4', 'manifest.json version must be 0.5.4');
+assert.strictEqual(manifest.version, '0.5.5', 'manifest.json version must be 0.5.5');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-review.js')), 'missing flps-review.js');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-intake.js')), 'missing flps-intake.js');
 require(path.join(EXT, 'flps-review.js'));
@@ -308,6 +308,11 @@ Promise.all([
   LA.suggestDraft({ title: '密件\n測試公文' }).then((r) => assert.ok(r && r.blocked === true, 'restricted doc must be blocked before AI')),
   LA.suggestDraft({ title: '一般研習通知' }).then((r) => assert.ok(r && r.unavailable === true, 'missing Chrome Nano must degrade gracefully')),
 ]).then(() => {
+  // 21. 回歸測試（v0.5.5 花蓮 EDMS 檔號設定彈窗：遞迴辨識、動態欄位索引、null 安全）
+  assert.ok(/function findFileNoCols\(d\)/.test(edmsMainCode), 'edms-main.js must dynamically detect file-number table columns');
+  assert.ok(/function findFileFrameDeep\(/.test(edmsMainCode) && /isFileNoDoc\(/.test(edmsMainCode), 'edms-main.js must recursively detect RadGrid file-number popup');
+  assert.ok(/if \(i\)\s*\{\s*i\.value = caseNo;/.test(edmsMainCode), 'edms-main.js must null-check rtbcCASE_NO');
+  assert.ok(/找不到檔號設定視窗的「確定」按鈕/.test(edmsMainCode), 'edms-main.js must provide fallback OK button lookup');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);

@@ -120,34 +120,65 @@
   }
 
   // 2. 檔號：開「檔號設定」→ 點分類號那一列 → 案次號 → 確定
-  function fileFrame() {
-    // window.frames 不能用 for…of 逐一取，要用索引
-    for (let i = 0; i < window.frames.length; i++) {
-      const f = window.frames[i];
+  // 動態辨識「分類號」「類目名稱」欄位索引（相容桃園 0/1 與花蓮多出「分類表」之 1/2）
+  function findFileNoCols(d) {
+    const ths = [...d.querySelectorAll('table th, table thead td')].map((el) => (el.textContent || '').replace(/\s+/g, ''));
+    const clsCol = ths.findIndex((t) => t === '分類號' || /分類號/.test(t));
+    const nameCol = ths.findIndex((t) => /類目名稱|類目/.test(t));
+    if (clsCol >= 0) return { clsCol, nameCol: nameCol >= 0 ? nameCol : clsCol + 1 };
+    const sample = d.querySelector('tr.rgRow, tr.rgAltRow');
+    if (sample && sample.cells && sample.cells.length >= 5) return { clsCol: 1, nameCol: 2 };
+    return { clsCol: 0, nameCol: 1 };
+  }
+  function isFileNoDoc(d) {
+    if (!d) return false;
+    const fk = d.getElementById('rtbcFILE_FK');
+    if (fk && visible(fk)) return true;
+    // 花蓮 EDMS 檔號設定視窗可能無可見 #rtbcFILE_FK，改以 RadGrid 表頭特徵辨識
+    const gridRow = d.querySelector('tr.rgRow, tr.rgAltRow');
+    if (!gridRow || !visible(gridRow)) return false;
+    const headerText = [...d.querySelectorAll('table th, table thead td')].map((el) => (el.textContent || '').replace(/\s+/g, '')).join('|');
+    return /分類號/.test(headerText) && /類目/.test(headerText);
+  }
+  function findFileFrameDeep(win, depth = 0, seen = new Set()) {
+    if (!win || depth > 3 || seen.has(win)) return null;
+    seen.add(win);
+    for (let i = 0; i < win.frames.length; i++) {
+      const f = win.frames[i];
       try {
-        const d = f.document;
-        const el = d.getElementById('rtbcFILE_FK');
-        if (el && visible(el)) return f;
+        if (isFileNoDoc(f.document)) return f;
+        const nested = findFileFrameDeep(f, depth + 1, seen);
+        if (nested) return nested;
       } catch (e) { /* 跨網域框架略過 */ }
     }
+    return null;
+  }
+  function fileFrame() {
+    const deep = findFileFrameDeep(window, 0, new Set());
+    if (deep) return deep;
+    try { if (isFileNoDoc(document)) return window; } catch (e) { /* ignore */ }
     return null;
   }
   // 在「檔號設定」視窗頂端加入「📥 存進我的設定」一鍵抓取條，避免手打分類號與案次號（01 vs 1）踩 306
   function readSelectedClass(f) {
     const d = f.document;
+    const cols = findFileNoCols(d);
     const fkObj = f.$find && f.$find('rtbcFILE_FK');
     const cnObj = f.$find && f.$find('rtbcCASE_NO');
-    const cls = String((fkObj && fkObj.get_value ? fkObj.get_value() : (d.getElementById('rtbcFILE_FK') || {}).value) || '').trim();
+    const selRow = d.querySelector('tr.rgSelectedRow');
+    let cls = String((fkObj && fkObj.get_value ? fkObj.get_value() : (d.getElementById('rtbcFILE_FK') || {}).value) || '').trim();
     const caseNo = String((cnObj && cnObj.get_value ? cnObj.get_value() : (d.getElementById('rtbcCASE_NO') || {}).value) || '').trim() || '01';
     let name = '';
-    const selRow = d.querySelector('tr.rgSelectedRow');
-    if (selRow && selRow.cells && selRow.cells[0] && selRow.cells[0].textContent.trim() === cls) {
-      name = (selRow.cells[1] ? selRow.cells[1].textContent : '').trim();
+    if (!cls && selRow && selRow.cells && selRow.cells[cols.clsCol]) {
+      cls = (selRow.cells[cols.clsCol].textContent || '').trim();
+    }
+    if (selRow && selRow.cells && selRow.cells[cols.clsCol] && selRow.cells[cols.clsCol].textContent.trim() === cls) {
+      name = (selRow.cells[cols.nameCol] ? selRow.cells[cols.nameCol].textContent : '').trim();
     }
     if (!name && cls) {
       const hit = [...d.querySelectorAll('tr.rgRow, tr.rgAltRow')]
-        .find((tr) => tr.cells && tr.cells[0] && tr.cells[0].textContent.trim() === cls);
-      if (hit && hit.cells[1]) name = hit.cells[1].textContent.trim();
+        .find((tr) => tr.cells && tr.cells[cols.clsCol] && tr.cells[cols.clsCol].textContent.trim() === cls);
+      if (hit && hit.cells[cols.nameCol]) name = hit.cells[cols.nameCol].textContent.trim();
     }
     return { cls, name, caseNo };
   }
@@ -207,11 +238,12 @@
     if (!f) throw new Error('檔號設定視窗沒有開出來');
     const d = f.document;
     await waitFor(() => d.querySelector('tr.rgRow, tr.rgAltRow'), 8000);
+    const cols = findFileNoCols(d);
     const row = [...d.querySelectorAll('tr.rgRow, tr.rgAltRow')]
-      .find((tr) => tr.cells[0] && tr.cells[0].textContent.trim() === cls);
+      .find((tr) => tr.cells && tr.cells[cols.clsCol] && tr.cells[cols.clsCol].textContent.trim() === cls);
     const fk = f.$find && f.$find('rtbcFILE_FK');
     if (row) {
-      const td = row.cells[1] || row.cells[0];
+      const td = row.cells[cols.nameCol] || row.cells[cols.clsCol] || row.cells[0];
       for (const t of ['mousedown', 'mouseup', 'click']) td.dispatchEvent(new f.MouseEvent(t, { bubbles: true, cancelable: true, view: f }));
       // 點分類那一列才會帶入保存年限；太快按確定，保存年限會是空的，存檔時系統回「保存年限(檔號)不可為空白」
       if (fk) await waitFor(() => fk.get_value() === cls, 3000);
@@ -224,13 +256,22 @@
     if (cn) cn.set_value(caseNo);
     else {
       const i = d.getElementById('rtbcCASE_NO');
-      i.value = caseNo;
-      i.dispatchEvent(new f.Event('change', { bubbles: true }));
+      if (i) {
+        i.value = caseNo;
+        i.dispatchEvent(new f.Event('change', { bubbles: true }));
+      }
     }
     await sleep(200);
     await waitFor(() => !inPostBack(f), 6000);
     const ok = (f.$find && f.$find('RadButtonOK')) || null;
-    if (ok && ok.click) ok.click(); else d.getElementById('RadButtonOK').click();
+    if (ok && ok.click) ok.click();
+    else {
+      const okEl = d.getElementById('RadButtonOK')
+        || [...d.querySelectorAll('button, input[type="button"], input[type="submit"], a, span.rbText')]
+          .find((el) => visible(el) && /^(?:確定|確\s*定)$/.test((el.value || el.textContent || '').trim()));
+      if (!okEl) throw new Error('找不到檔號設定視窗的「確定」按鈕');
+      okEl.click();
+    }
     await waitFor(() => !fileFrame(), 8000);
     await sleep(300);
     // 確認便簽上的「保存年限：」真的有值；若此時跳出系統警告就立刻停手，否則最多重選一次
