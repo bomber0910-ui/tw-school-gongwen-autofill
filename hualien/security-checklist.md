@@ -1,6 +1,6 @@
 # 四條資安紅線自評表（花蓮林榮國小封閉測試版）
 
-> 檢核對象：`d:\Antigravity\hualien-Od-helper\extension`（v0.5.8 封閉測試版）
+> 檢核對象：`d:\Antigravity\hualien-Od-helper\extension`（v0.5.9 封閉測試版）
 > 上游基準：`https://github.com/cagoooo/tw-school-gongwen-autofill`（MIT 開源授權）
 > 檢核原則：任一紅線未通過，**不得進入校內同仁實測階段**。
 

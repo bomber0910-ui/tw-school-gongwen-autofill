@@ -754,44 +754,90 @@
   }
 
   // 4. 內容：先找桃園便簽的「不分段有項次」，找不到再對接花蓮三段式便簽（主旨／說明／擬辦）
+  function findMemoSection(editable, label) {
+    if (!editable) return null;
+    for (const sel of [`[id="${label}"]`, `[id*="${label}"]`, `ol#${label} li`, `ol#${label}`]) {
+      const hit = editable.findOne(sel);
+      if (hit) return hit;
+    }
+    const raw = editable.$;
+    if (raw && raw.querySelectorAll && window.CKEDITOR && window.CKEDITOR.dom && window.CKEDITOR.dom.element) {
+      const re = new RegExp(`^${label}[：:]`);
+      const reB = new RegExp(label);
+      const hit = [...raw.querySelectorAll('li[data-bullet], p, div')].find((n) => {
+        const b = n.getAttribute && n.getAttribute('data-bullet');
+        const t = (n.textContent || '').replace(/\s+/g, '');
+        return (b && reB.test(b)) || re.test(t);
+      });
+      if (hit) return new window.CKEDITOR.dom.element(hit);
+    }
+    return null;
+  }
   function findSignContentTarget(editable) {
     if (!editable) return null;
     const unified = editable.findOne('[id="不分段有項次"]');
     if (unified) return { el: unified, unified: true };
-    for (const sel of ['[id="擬辦"]', '[id*="擬辦"]', 'ol#擬辦 li', 'ol#擬辦']) {
-      const hit = editable.findOne(sel);
-      if (hit) return { el: hit, unified: false };
+    const ni = findMemoSection(editable, '擬辦');
+    if (ni) return { el: ni, unified: false };
+    const zhu = findMemoSection(editable, '主旨');
+    if (zhu) return { el: zhu, unified: false };
+    return null;
+  }
+  // 純本機讀取畫面上的來文欄位，供花蓮三段式便簽補填「主旨」與「說明」（絕不編造不存在的欄位）
+  function readIncomingForMemo() {
+    const docs = [document];
+    for (let i = 0; i < window.frames.length; i++) {
+      try { docs.push(window.frames[i].document); } catch (e) { /* ignore */ }
     }
-    const raw = editable.$;
-    if (raw && raw.querySelectorAll) {
-      const byBullet = [...raw.querySelectorAll('li[data-bullet], p, div')].find((n) => {
-        const b = n.getAttribute && n.getAttribute('data-bullet');
-        const t = (n.textContent || '').replace(/\s+/g, '');
-        return (b && /擬辦/.test(b)) || /^擬辦[：:]/.test(t);
-      });
-      if (byBullet) {
-        const ckEl = window.CKEDITOR && window.CKEDITOR.dom && window.CKEDITOR.dom.element
-          ? new window.CKEDITOR.dom.element(byBullet) : null;
-        if (ckEl) return { el: ckEl, unified: false };
+    let subject = '', agency = '', date = '', docNo = '';
+    for (const d of docs) {
+      const t = (d.body && d.body.innerText) || '';
+      if (!t || !/主\s*旨\s*[：:]/.test(t)) continue;
+      if (!subject) {
+        const ms = t.match(/主\s*旨\s*[：:]\s*([^\n]+(?:\n(?!說\s*明|正\s*本|副\s*本|開\s*會)[^\n]+){0,3})/);
+        if (ms) subject = ms[1].replace(/\s+/g, ' ').trim();
+      }
+      if (!date) {
+        const md = t.match(/發\s*文\s*日\s*期\s*[：:]\s*([^\n]{6,26})/);
+        if (md) date = md[1].replace(/\s+/g, '').trim();
+      }
+      if (!docNo) {
+        const mn = t.match(/發\s*文\s*字\s*號\s*[：:]\s*([^\n]{4,40})/);
+        if (mn) docNo = mn[1].replace(/\s+/g, '').trim();
+      }
+      if (!agency) {
+        const ma = t.split(/\n/).slice(0, 8).map((x) => x.trim()).find((x) => /(函|書函|開會通知單|公告)$/.test(x) && !/主\s*旨|受文者/.test(x));
+        if (ma) agency = ma.replace(/\s*(函|書函|開會通知單|公告)$/, '').trim();
       }
     }
-    for (const sel of ['[id="主旨"]', '[id*="主旨"]', 'ol#主旨 li', 'ol#主旨']) {
-      const hit = editable.findOne(sel);
-      if (hit) return { el: hit, unified: false };
-    }
-    return null;
+    const basisParts = [agency, date, docNo].filter(Boolean);
+    const basis = (date || docNo) ? `依據${basisParts.join('')}辦理。` : '';
+    return { subject, basis };
+  }
+  function fillMemoSectionIfEmpty(sectionEl, value, label) {
+    if (!sectionEl || !value) return;
+    const rawText = String(sectionEl.getText ? sectionEl.getText() : '').replace(new RegExp(`^\\s*${label}\\s*[：:]?\\s*`), '').replace(/\s+/g, '');
+    if (rawText) return; // 已有內容就保留，絕不覆蓋
+    sectionEl.setText(value);
   }
   async function setContent(text) {
     const e = window.CKEDITOR && window.CKEDITOR.instances && window.CKEDITOR.instances.editor1;
     if (!e) throw new Error('找不到便簽編輯器');
-    const target = findSignContentTarget(e.editable());
+    const editable = e.editable();
+    const target = findSignContentTarget(editable);
     if (!target || !target.el) throw new Error('便簽沒有內容欄位');
     const el = target.el;
     e.focus();
     e.fire('saveSnapshot');
-    // 僅桃園單一「不分段有項次」模式清掉多餘段落；花蓮三段式便簽保留主旨／說明／擬辦結構
+    // 僅桃園單一「不分段有項次」模式清掉多餘段落；花蓮三段式便簽自動補填空白的「主旨／說明」
     if (target.unified) {
       for (const p of signParas()) if (p.id !== '不分段有項次' && squash(p.textContent)) p.remove();
+    } else {
+      const inc = readIncomingForMemo();
+      const zhuEl = findMemoSection(editable, '主旨');
+      const shuoEl = findMemoSection(editable, '說明');
+      if (zhuEl && zhuEl !== el) fillMemoSectionIfEmpty(zhuEl, inc.subject, '主旨');
+      if (shuoEl && shuoEl !== el) fillMemoSectionIfEmpty(shuoEl, inc.basis, '說明');
     }
     if (text.includes('\n')) {
       el.setHtml(contentHtml(text));

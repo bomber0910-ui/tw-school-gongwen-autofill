@@ -267,7 +267,7 @@ assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up
 assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
 
 // 19. 回歸測試（v0.5.4 整合豐裡 AI 與安全強化：flpsAI 預設關閉、allowFlps 背景雙重鎖、匯出隔離、即時銷毀 session）
-assert.strictEqual(manifest.version, '0.5.8', 'manifest.json version must be 0.5.8');
+assert.strictEqual(manifest.version, '0.5.9', 'manifest.json version must be 0.5.9');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-review.js')), 'missing flps-review.js');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-intake.js')), 'missing flps-intake.js');
 require(path.join(EXT, 'flps-review.js'));
@@ -335,6 +335,10 @@ Promise.all([
   // 25. 回歸測試（v0.5.8 花蓮三段式便簽主旨／說明／擬辦相容，且不誤刪他段）
   assert.ok(/function findSignContentTarget\(editable\)/.test(edmsMainCode), 'edms-main.js must support Hualien 3-section memo target lookup');
   assert.ok(/if \(target\.unified\)/.test(edmsMainCode), 'edms-main.js must only clear sibling paragraphs in unified memo mode');
+  // 26. 回歸測試（v0.5.9 花蓮三段式便簽自動補填空白之主旨與說明，且不覆蓋既有內容、不編造缺欄）
+  assert.ok(/function readIncomingForMemo\(\)/.test(edmsMainCode), 'edms-main.js must extract incoming doc metadata for Hualien memo');
+  assert.ok(/function fillMemoSectionIfEmpty\(/.test(edmsMainCode), 'edms-main.js must only fill empty 主旨/說明 sections');
+  assert.ok(/if \(rawText\) return;/.test(edmsMainCode), 'edms-main.js fillMemoSectionIfEmpty must preserve existing content');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);
