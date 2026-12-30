@@ -267,7 +267,7 @@ assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up
 assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
 
 // 19. 回歸測試（v0.5.4 整合豐裡 AI 與安全強化：flpsAI 預設關閉、allowFlps 背景雙重鎖、匯出隔離、即時銷毀 session）
-assert.strictEqual(manifest.version, '0.5.9', 'manifest.json version must be 0.5.9');
+assert.strictEqual(manifest.version, '0.5.10', 'manifest.json version must be 0.5.10');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-review.js')), 'missing flps-review.js');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-intake.js')), 'missing flps-intake.js');
 require(path.join(EXT, 'flps-review.js'));
@@ -341,6 +341,12 @@ Promise.all([
   assert.ok(/if \(bodyOnly\) return;/.test(edmsMainCode), 'edms-main.js fillMemoSectionIfEmpty must preserve existing content');
   assert.ok(/hasInlineLabel/.test(edmsMainCode), 'edms-main.js fillMemoSectionIfEmpty must preserve inline label prefix');
   assert.ok(/發\\s\*文\\s\*日\\s\*期\|發\\s\*文\\s\*字\\s\*號/.test(edmsMainCode), 'edms-main.js readIncomingForMemo must require incoming letter markers');
+  // 27. 回歸測試（v0.5.10 校長「線上簽核決行」意見欄自動填入＋保護花蓮三段式便簽不被會辦／核稿意見覆蓋）
+  assert.ok(/function hasSignEditable\(\)[\s\S]{0,220}findSignContentTarget\(ed\)/.test(edmsMainCode), 'hasSignEditable must recognize Hualien 3-section memo via findSignContentTarget');
+  assert.ok(/function fillDecisionOpinion\(text\)/.test(edmsMainCode), 'edms-main.js must provide fillDecisionOpinion for Hualien approval dialog');
+  assert.ok(/if \(job\.review && \(sendNextFrame\(\) \|\| hasTopMenu\('決行'\)\)\)/.test(edmsMainCode), 'GW_SIGN_FILL must route review opinion to approval dialog when 決行 is present');
+  assert.ok(/if \(tChk && !tChk\.unified\)/.test(edmsMainCode), 'edms-main.js must refuse overwriting Hualien 3-section memo with review opinion');
+  assert.ok(/ev\.data\.steps\.length === 1 && ev\.data\.steps\[0\] === '意見'/.test(edmsCode), 'edms.js must display clear manual-OK message after filling decision opinion');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);

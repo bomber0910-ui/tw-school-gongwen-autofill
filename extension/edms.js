@@ -1051,7 +1051,10 @@
     const noFileNo = ev.data.steps.includes('檔號未填');
     const ownFileNo = !noFileNo && !ev.data.steps.includes('檔號未更動'); // 檔號是照老師的設定填的
     const filled = ev.data.steps.filter((x) => !/^(便簽|傳送|檔號未填|(?:檔號|決行層級)未更動)$/.test(x)).join('、');
-    const msg = ev.data.ok && !ownFileNo && !ev.data.steps.includes('傳送')
+    const isDecisionOpinion = ev.data.ok && ev.data.steps.length === 1 && ev.data.steps[0] === '意見';
+    const msg = isDecisionOpinion
+      ? `✓ 已填入意見到「${ev.data.msg || '線上簽核決行'}」視窗！請確認傳送方式與對象後，親自點擊紅框「確定」完成簽章送出。`
+      : ev.data.ok && !ownFileNo && !ev.data.steps.includes('傳送')
       ? `✓ 已填好便簽：${filled}。${noFileNo ? `檔號還沒填${wantedSend ? '，所以沒有自動傳送' : ''}，請按左側「檔號」選好，` : '檔號和決行層級沒有更動，請檢查後'}再自己按「儲存」與「傳送」。`
       : ev.data.ok
       ? ev.data.steps.includes('傳送')

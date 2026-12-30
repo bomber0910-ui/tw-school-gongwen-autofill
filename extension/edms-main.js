@@ -40,7 +40,8 @@
   function hasSignEditable() {
     try {
       const e = window.CKEDITOR && window.CKEDITOR.instances && window.CKEDITOR.instances.editor1;
-      return !!(e && e.editable && e.editable() && e.editable().findOne && e.editable().findOne('[id="不分段有項次"]'));
+      const ed = e && e.editable && e.editable();
+      return !!(ed && findSignContentTarget(ed));
     } catch (err) { return false; }
   }
   const hasSignReady = () => !!(sideBtn(/^檔\s*號$/) || hasSignEditable());
@@ -1343,6 +1344,73 @@
       busy = false;
     }
   });
+  // 花蓮 EDMS 校長／決行者「線上簽核決行」浮動視窗：自動開啟（若尚未開啟）並只填入「意見：」欄位，絕不觸碰 PIN／傳送方式／對象，也絕不自動按確定
+  function findOpinionInput(d) {
+    if (!d) return null;
+    const areas = [...d.querySelectorAll('textarea')].filter((el) => visible(el) && !el.disabled && !el.readOnly);
+    const byLabel = areas.find((el) => {
+      const row = el.closest && el.closest('tr, .form-group, .row, div');
+      const idName = `${el.id || ''} ${el.name || ''}`;
+      return /OPINION|COMMENT|MEMO|MSG|NOTE|DESC|意見/i.test(idName) || (row && /意\s*見\s*[：:]?/.test(row.textContent || ''));
+    });
+    if (byLabel) return byLabel;
+    if (areas.length === 1) return areas[0];
+    return areas[0] || null;
+  }
+  async function fillDecisionOpinion(text) {
+    let f = sendNextFrame();
+    if (!f) {
+      await waitFor(() => !inPostBack(window), 5000, 200);
+      if (!hasTopMenuReady('決行') && !hasTopMenu('決行')) {
+        throw new Error('找不到上方的「決行」按鈕，無法開啟「線上簽核決行」視窗');
+      }
+      if (!clickTopMenu('決行')) {
+        throw new Error('無法點擊上方的「決行」按鈕，請手動開啟後再點意見範本');
+      }
+      const got = await waitFor(() => sendNextFrame() || fileNoError() || anySystemAlert(), 12000, 250);
+      if (got && !got.document) {
+        const msg = got.alertText || got.text || '';
+        throw new Error('開啟「決行」視窗時公文系統提示「' + msg + '」，已安全暫停');
+      }
+      f = got;
+    }
+    if (!f) throw new Error('「線上簽核決行」視窗沒有開出來（請先手動點一下上方「決行」，再點意見範本）');
+    const d = f.document;
+    const input = await waitFor(() => findOpinionInput(d), 6000, 200);
+    if (!input) throw new Error('在「線上簽核決行」視窗裡找不到「意見」輸入欄，請手動點「如擬」或輸入意見');
+    const curVal = String(input.value || '').trim();
+    if (curVal && curVal !== String(text || '').trim()) {
+      const ok = window.confirm('「意見」欄目前已有內容：\n「' + (curVal.length > 60 ? curVal.slice(0, 60) + '…' : curVal) + '」\n\n確定要用「' + text + '」取代嗎？\n按「取消」會保留原內容。');
+      if (!ok) {
+        throw Object.assign(new Error('已取消：保留「意見」欄原本的內容'), { gwCancelled: true });
+      }
+    }
+    let setViaRad = false;
+    try {
+      const rad = f.$find && input.id && f.$find(input.id);
+      if (rad && typeof rad.set_value === 'function') {
+        rad.set_value(text);
+        setViaRad = true;
+      }
+    } catch (e) { /* ignore */ }
+    if (!setViaRad) input.value = text;
+    try { input.focus(); } catch (e) { /* ignore */ }
+    for (const evName of ['input', 'change']) {
+      input.dispatchEvent(new f.Event(evName, { bubbles: true }));
+    }
+    // 框紅提示「確定」由本人親自確認後點擊（花蓮版絕不自動按確定）
+    const okBtn = d.getElementById('RadButtonOK');
+    if (okBtn && !d.getElementById('gw-ok-pulse-style')) {
+      const st = d.createElement('style');
+      st.id = 'gw-ok-pulse-style';
+      st.textContent = '#RadButtonOK{outline:4px solid #c0392b!important;outline-offset:3px;animation:gwPulse 1s ease-in-out infinite}'
+        + '@keyframes gwPulse{50%{outline-color:#f1c40f}}';
+      d.head.appendChild(st);
+    }
+    return '線上簽核決行';
+  }
+  window.__gwFillDecisionOpinion = fillDecisionOpinion; // 給測試用
+
   window.addEventListener('message', async (ev) => {
     if (ev.source !== window || !ev.data || ev.data.type !== 'GW_SIGN_FILL' || busy) return;
     busy = true;
@@ -1357,10 +1425,24 @@
       preflightGuard();
       if (job.sendOnly) {
         steps.push('便簽', '檔號', '決行層級', '內容'); // 頁面存檔後重新載入，接著只做傳送
+      } else if (job.review && (sendNextFrame() || hasTopMenu('決行'))) {
+        // 花蓮 EDMS 主管／校長審核流程：上方已有「決行」或已打開「線上簽核決行」視窗，直接填入「意見：」欄，絕不覆蓋處室原本寫好的便簽！
+        const dlgName = await fillDecisionOpinion(fillPlaceholders(job.text || ''));
+        steps.push('意見');
+        reply(true, dlgName);
+        return;
       } else {
         await ensureSign(); steps.push('便簽');
         // 會辦／核稿只填意見，沒設定常用檔號也能用（不去動檔號）；主辦簽辦一定要有
         if (!job.fileClass && !job.review) throw needFix('還沒設定檔號：請到擴充功能「我的設定」填寫', 'cls');
+        // 硬防呆：花蓮三段式便簽（主旨／說明／擬辦）絕不可用會辦／核稿意見覆蓋處室的「擬辦」
+        if (job.review) {
+          const eChk = window.CKEDITOR && window.CKEDITOR.instances && window.CKEDITOR.instances.editor1;
+          const tChk = eChk && eChk.editable && findSignContentTarget(eChk.editable());
+          if (tChk && !tChk.unified) {
+            throw new Error('這份是花蓮三段式便簽，為保護處室原本寫好的「擬辦」，已安全停止。請改點上方「決行」或「意見」按鈕輸入批示意見');
+          }
+        }
         // 先問再動手：按「取消」時連檔號、決行層級都不會被改到
         await waitFor(() => signParas().length, 5000);
         const approved = confirmOverwrite(job, '', steps);
