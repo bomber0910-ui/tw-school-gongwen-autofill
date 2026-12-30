@@ -267,7 +267,7 @@ assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up
 assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
 
 // 19. 回歸測試（v0.5.13 花蓮縣公版收斂：移除豐裡專屬選項與單校網址、保留 sensitive-review.js 常駐安全防護）
-assert.strictEqual(manifest.version, '0.5.15', 'manifest.json version must be 0.5.15');
+assert.strictEqual(manifest.version, '0.5.16', 'manifest.json version must be 0.5.16');
 assert.ok(fs.existsSync(path.join(EXT, 'sensitive-review.js')), 'missing sensitive-review.js');
 assert.ok(!fs.existsSync(path.join(EXT, 'flps-review.js')), 'flps-review.js must be renamed to sensitive-review.js');
 assert.ok(!fs.existsSync(path.join(EXT, 'flps-intake.js')), 'flps-intake.js must be removed from public county edition');
@@ -387,6 +387,11 @@ Promise.all([
     }
   }
   assert.ok(allowedUnifiedRefs.includes('setContent') && /if \(target\.unified\)/.test(edmsMainCode), 'setContent() must branch cleanly on target.unified');
+  // 33. 回歸測試（阿凱視角自我體檢：擬辦內聯前綴保留、密等：密 hits 非空、連字號手機遮蔽攔截、panel.js DOMParser）
+  assert.ok(/keepNiLabel/.test(edmsMainCode), 'edms-main.js setContent must preserve inline 擬辦： prefix for Hualien 3-section memos');
+  assert.strictEqual(senR.checkPublicRisk('請聯繫 0912-345-678'), true, 'sensitive-review must catch hyphenated mobile number');
+  assert.deepStrictEqual(senR.findPublicRiskHits('密等：密'), ['密等標記'], 'findPublicRiskHits must report 密等標記 for 密等：密');
+  assert.ok(/new DOMParser\(\)\.parseFromString\(pubHtml/.test(panelCode), 'panel.js must parse pubHtml with DOMParser instead of innerHTML');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);

@@ -801,9 +801,8 @@
     const pubHtml = currentHtml();
     const pubText = (() => {
       try {
-        const tmp = document.createElement('div');
-        tmp.innerHTML = pubHtml;
-        return tmp.textContent || '';
+        const doc = new DOMParser().parseFromString(pubHtml, 'text/html');
+        return (doc && doc.body && doc.body.textContent) || '';
       } catch (e) { return ''; }
     })();
     const attNames = state.attachments.filter((x) => x.include).map((x) => `${x.name || ''} ${x.file ? x.file.name : ''}`).join(' ');

@@ -853,10 +853,14 @@
       if (zhuEl && zhuEl !== el) fillMemoSectionIfEmpty(zhuEl, inc.subject, '主旨');
       if (shuoEl && shuoEl !== el) fillMemoSectionIfEmpty(shuoEl, inc.basis, '說明');
     }
+    // 花蓮三段式便簽若原本是「<p>擬辦：</p>」內聯標籤（無 data-bullet），寫入時保留「擬辦：」前綴以免洗掉標題
+    const origNi = (!target.unified && el.getText) ? String(el.getText()) : '';
+    const keepNiLabel = !target.unified && /^\s*擬\s*辦\s*[：:]/.test(origNi) && !/^\s*擬\s*辦\s*[：:]/.test(String(text || ''));
     if (text.includes('\n')) {
-      el.setHtml(contentHtml(text));
+      const html = contentHtml(text);
+      el.setHtml(keepNiLabel ? `擬辦：${html}` : html);
     } else {
-      el.setText(text);
+      el.setText(keepNiLabel ? `擬辦：${text}` : text);
     }
     const r = e.createRange();
     r.moveToElementEditEnd(el);
@@ -1538,5 +1542,6 @@
   window.__gwConfirmOverwrite = confirmOverwrite; // 給行為模擬測試用
   window.__gwFindSignContentTarget = findSignContentTarget; // 給行為模擬測試用
   window.__gwFillMemoSectionIfEmpty = fillMemoSectionIfEmpty; // 給行為模擬測試用
+  window.__gwSetContent = setContent; // 給行為模擬測試用
   window.postMessage({ type: 'GW_SIGN_READY' }, POST_ORIGIN);
 })();

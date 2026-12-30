@@ -36,6 +36,10 @@ function createEditorEnv(innerHtml) {
     dom: { element: function (n) { return wrapEl(n); } },
     instances: {
       editor1: {
+        focus: () => {},
+        fire: () => {},
+        createRange: () => ({ moveToElementEditEnd: () => {}, select: () => {} }),
+        focusManager: { blur: () => {} },
         editable: () => ({
           $: root,
           findOne: (sel) => wrapEl(root.querySelector(sel)),
@@ -153,4 +157,25 @@ function createEditorEnv(innerHtml) {
   assert.strictEqual(env.doc.getElementById('說明').textContent, '說明：既有說明絕不可蓋掉', '情境6：已有說明必須完整保留不可覆蓋');
 }
 
-console.log('EDMS_MEMO_SIM_PASSED (6/6 behavioral scenarios)');
+// 情境 7：setContent 寫入花蓮三段式「<p>擬辦：</p>」時，單行與多行皆須保留「擬辦：」內聯標籤
+(async () => {
+  const envSingle = createEditorEnv(`
+    <p id="主旨">主旨：既有來文主旨</p>
+    <p id="說明">說明：既有說明</p>
+    <p id="擬辦">擬辦：</p>
+  `);
+  await envSingle.win.__gwSetContent('陳閱後，文存查。');
+  assert.strictEqual(envSingle.doc.getElementById('擬辦').textContent, '擬辦：陳閱後，文存查。', '情境7a：單行寫入花蓮三段式便簽必須保留「擬辦：」前綴');
+
+  const envMulti = createEditorEnv(`
+    <p id="主旨">主旨：既有來文主旨</p>
+    <p id="擬辦">擬辦：</p>
+  `);
+  await envMulti.win.__gwSetContent('一、公告周知。\n二、陳閱後存查。');
+  assert.ok(envMulti.doc.getElementById('擬辦').innerHTML.startsWith('擬辦：'), '情境7b：多行 HTML 寫入花蓮三段式便簽必須保留「擬辦：」前綴');
+
+  console.log('EDMS_MEMO_SIM_PASSED (7/7 behavioral scenarios)');
+})().catch((err) => {
+  console.error('EDMS_MEMO_SIM_FAILED:', err);
+  process.exit(1);
+});

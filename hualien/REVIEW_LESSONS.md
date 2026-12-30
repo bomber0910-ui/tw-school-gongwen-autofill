@@ -20,3 +20,4 @@
 | 2026-12-30 | 架構收斂 | M5 | 統一為花蓮縣公版（`*.hlc.edu.tw`）、移除單校選項與外部校務站、改名 `sensitive-review.js` | `v0.5.13` | `manifest.json`、`PRIVACY.md`、`build-store-zip.ps1`、`hualien-checks.js` #19 |
 | 2026-12-30 | 校網安全強化 | M3 | 送校網前新增公開範圍二次攔截與 30 分鐘同標題 SHA-256 防重複發文提醒 | `v0.5.14` | `sensitive-review.js`、`panel.js`、`hualien-checks.js` #30 |
 | 2026-12-30 | 阿凱老師 Issue #6 | M1/M2/M3/M4 | ① `signParas()` 未跟進三段式便簽導致覆蓋確認與 `aiDraft` 失效 ② 找不到 `擬辦` 退回填 `主旨` ③ 漏 10 個同義敏感詞 ④ 校網提醒未列出命中字詞 | `v0.5.15` | `edms-main.js`、`sensitive-review.js`、`panel.js`、`hualien-checks.js` #31–#32、`test/edms-memo-sim.js` |
+| 2026-12-30 | 阿凱視角自診 | M1/M2/M4/M5 | ① `setContent()` 寫入花蓮三段式內聯 `擬辦：` 時會洗掉前綴 ② `密等：密` 觸發警告但 `hits` 空白、漏攔 `0912-345-678` ③ `panel.js` 離線 `div.innerHTML` 解析 ④ 缺少敏感詞／本地 AI 行為紅隊測試 | `v0.5.16` | `edms-main.js`、`sensitive-review.js`、`panel.js`、`hualien-checks.js` #33、`test/akai-redteam.js`、`test/edms-memo-sim.js` 情境 7 |

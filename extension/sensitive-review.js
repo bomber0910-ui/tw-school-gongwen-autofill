@@ -34,7 +34,7 @@
   // 6. 陳情、檢舉、法務與稽核
   '陳情|申訴|檢舉|匿名信|訴訟|起訴|傳票|法院|地檢署|警局|偵查|移送|廉政|政風|保護令|監察院|審計|稽核|糾正|調查報告|議員|議會質詢|媒體',
   // 7. 個資、名冊、醫療與財務帳號
-  '身分證|統一編號|護照|名冊|名單|清冊|個資|出生年月日|病歷|診斷證明|就醫紀錄|健檢|體檢|疫苗接種|薪資|薪水|所得|扣繳|銀行帳號|存摺|帳戶|帳號密碼|密碼|金鑰|[A-Z][1289]\\d{8}|09\\d{8}',
+  '身分證|統一編號|護照|名冊|名單|清冊|個資|出生年月日|病歷|診斷證明|就醫紀錄|健檢|體檢|疫苗接種|薪資|薪水|所得|扣繳|銀行帳號|存摺|帳戶|帳號密碼|密碼|金鑰|[A-Z][1289]\\d{8}|09\\d{2}-?\\d{3}-?\\d{3}',
   // 8. 採購底價與內部爭議／資安
   '底價|評選委員|採購申訴|標案爭議|內部檢討|個案|資安事件'
  ];
@@ -44,13 +44,25 @@
  // 校網公開發布前額外攔截之非公開／個資用語
  const NO_PUBLIC_RE=/不得公開|不宜公開|禁止公開|內部使用|不公開|禁止轉載|限校內|限內部|保密資料|戶籍|出生日期|聯絡清冊/;
  const NO_PUBLIC_GLOBAL_RE=/不得公開|不宜公開|禁止公開|內部使用|不公開|禁止轉載|限校內|限內部|保密資料|戶籍|出生日期|聯絡清冊/g;
- const RESTRICTED_HIT_RE=/限閱|密件|機密|密不錄由|限本人閱/g;
- const maskHit=w=>/^[A-Z][1289]\d{8}$/i.test(w)?'身分證字號':/^09\d{8}$/.test(w)?'電話號碼':w;
+ const RESTRICTED_HIT_RE=/限閱|密件|機密|密不錄由|限本人閱|(?:密等(?:及解密條件或保密期限)?|保密期限|密別)[:：]*密(?!等)/g;
+ const maskHit=w=>/^[A-Z][1289]\d{8}$/i.test(w)?'身分證字號':/^09\d{2}-?\d{3}-?\d{3}$/.test(w)?'電話號碼':/(?:密等|保密期限|密別)[:：]*密/.test(w)?'密等標記':w;
  const findPublicRiskHits=t=>{
    const s=compact(t), hits=[];
-   for(const re of [RESTRICTED_HIT_RE,RISK_GLOBAL_RE,NO_PUBLIC_GLOBAL_RE]){
+   const groups=[RESTRICTED_HIT_RE,NO_PUBLIC_GLOBAL_RE,RISK_GLOBAL_RE];
+   const perGroupFirst=[];
+   const rest=[];
+   for(const re of groups){
      re.lastIndex=0;
-     for(const m of s.matchAll(re)){ const label=maskHit(m[0]); if(!hits.includes(label)) hits.push(label); if(hits.length>=6) return hits; }
+     let first=true;
+     for(const m of s.matchAll(re)){
+       const label=maskHit(m[0]);
+       if(first){ first=false; if(!perGroupFirst.includes(label)) perGroupFirst.push(label); }
+       else if(!perGroupFirst.includes(label)&&!rest.includes(label)) rest.push(label);
+     }
+   }
+   for(const label of [...perGroupFirst,...rest]){
+     if(!hits.includes(label)) hits.push(label);
+     if(hits.length>=6) break;
    }
    return hits;
  };
