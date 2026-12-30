@@ -1,4 +1,4 @@
-// v0.5.0. Isolated content script, no storage of document text or attachment data.
+// v0.5.2. Isolated content script, no storage of document text or attachment data.
 (() => {
   'use strict';
   const site = 'https://flps-funding.hcs1210.chatgpt.site';
@@ -23,6 +23,7 @@
     return out;
   }
   async function listText(job, download) {
+    if(globalThis.GW_UI_BUTTONS?.flps!==true)return {blocked:true};
     const {meta={},gov,items=[]}=job;
     if (job.restricted || restricted(meta.subject)) return {blocked:true};
     const main=items.filter(f=>/_print\.pdf$/i.test(f.name));
@@ -35,6 +36,7 @@
     return {meta:{attachment:items.length>1},docs:[{text:r.text,label:'本文 PDF'}]};
   }
   let current=null;
+  window.addEventListener('gw-config-changed',()=>{if(globalThis.GW_UI_BUTTONS?.flps!==true)current?.()});
   function open({docs=[],note='',blocked:locked=false,rowsFn=null,editor=null,meta={}}={}) {
     if (globalThis.GW_UI_BUTTONS?.flps !== true) return;
     current?.();
@@ -73,14 +75,14 @@
       window.removeEventListener('message',receive);
       clearTimeout(timer); clearTimeout(hint); dest=null; confirmed=null; sent=false; send.disabled=false;
     }
-    function close(){ended=true;turn++;stop();draft.value='';rows=[];text.value='';host.remove();if(current===close)current=null;window.removeEventListener('pagehide',close);}
+    function close(){if(dialog.open)dialog.close();ended=true;turn++;stop();draft.value='';rows=[];text.value='';host.remove();if(current===close)current=null;window.removeEventListener('pagehide',close);}
     function valid(){
       if(locked||active?.locked||restricted(text.value)||restricted(draftForSite())){msg.textContent=blocked;return false;}
       if(!text.value.trim()||text.value.length>45000){msg.textContent='請輸入 1 至 45,000 字的一般公文。';return false;}
       return true;
     }
     function receive(e){
-      if (!dialog.open||!dest||e.origin!==site||e.source!==dest||confirmed!==text.value) return;
+      if (ended||globalThis.GW_UI_BUTTONS?.flps!==true||!dialog.open||!dest||e.origin!==site||e.source!==dest||confirmed!==text.value) return;
       if (e.data==='flps-accepted'&&sent){dialog.close();return;}
       if (e.data==='flps-ready'&&!sent&&valid()) {
         sent=true;
@@ -336,6 +338,6 @@
   globalThis.GW_FLPS={
     read:listText,
     fromList:async (job,download,rowsFn)=>{let result;try{result=await listText(job,download);}catch{result={note:'本文讀取失敗，請核對原件後貼入一般公文。'};}open({...result,rowsFn});},
-    fromEditor:editor=>{const docs=readEditor();open({editor,docs,note:docs.length?'':'未辨識到本文，請貼入文字，或在公文畫面選取文字後再開啟。'});}
+    fromEditor:editor=>{if(globalThis.GW_UI_BUTTONS?.flps!==true)return;const docs=readEditor();open({editor,docs,note:docs.length?'':'未辨識到本文，請貼入文字，或在公文畫面選取文字後再開啟。'});}
   };
 })();

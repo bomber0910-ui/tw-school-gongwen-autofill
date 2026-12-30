@@ -403,6 +403,7 @@ async function saveCopies(meta, files, nameOpts = {}) {
 }
 
 async function handleHandoff(msg) {
+  if (msg.aiReview && (!(await allowFlps()) || msg.action !== 'save')) return {ok:false};
   const { action, meta = {}, files = [] } = msg;
   if (!files.length) throw new Error('沒有收到檔案');
   const cfg = await chrome.storage.local.get(['createUrl', 'saveCopy', 'gwConfig', 'officeChecked']);
@@ -786,7 +787,12 @@ async function openHlcDraft() {
 }
 
 // Only the selected ODIS main PDF. Never infer the body from an attachment.
+async function allowFlps() {
+  try { return (await chrome.storage.local.get('gwConfig')).gwConfig?.uiButtons?.flpsAI === true; }
+  catch { return false; }
+}
 async function readFlpsMain(msg, sender) {
+  if (!(await allowFlps())) return {ok:false};
   if (!sender.url || new URL(sender.url).origin !== 'https://odis.hl.gov.tw') return { ok: false };
   const f = msg.file, P = self.GongwenParser;
   if (!P || !self.pdfjsLib || !f || !(P.isMainDocName(f.name) && /\.pdf$/i.test(f.name)) || typeof f.b64 !== 'string' || f.b64.length > 16777216) return { ok: false };
@@ -801,6 +807,7 @@ async function readFlpsMain(msg, sender) {
 }
 
 async function flpsReview(msg, sender) {
+  if (!(await allowFlps())) return {ok:false};
   const allowed = ['fund', 'reply', 'meeting', 'announce', 'inform', 'deadline', 'apply', 'settle', 'attachment', 'approval'];
   if (sender.id !== chrome.runtime.id || !sender.tab || !['https://odis.hl.gov.tw', 'https://edms.hl.gov.tw'].includes(new URL(sender.url).origin)
       || !Array.isArray(msg.tags) || !msg.tags.length || msg.tags.length > 10 || !msg.tags.every((t) => allowed.includes(t))) return { ok: false };

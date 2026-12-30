@@ -98,6 +98,8 @@
         if (typeof u[k] === 'boolean') out[k] = u[k];
       }
     }
+    // v0.5.0 儲存的 flps:true 可能是舊版預設值，不代表本人同意開啟 AI。
+    out.flps = u?.flpsAI === true;
     return out;
   }
   function normalizeEmailList(raw) {
@@ -244,7 +246,7 @@
 
   // 套用使用者存的設定；設定不完整就維持預設（資訊組長版的預設本來就能用）
   function apply(cfg) {
-    if (cfg && cfg.uiButtons) root.GW_UI_BUTTONS = normUiButtons(cfg.uiButtons);
+    root.GW_UI_BUTTONS = normUiButtons(cfg?.uiButtons);
     if (cfg && Array.isArray(cfg.emailGroups)) root.GW_EMAIL_GROUPS = normEmailGroups(cfg.emailGroups);
     if (cfg && typeof cfg.allowDecisionSend === 'boolean') root.GW_ALLOW_DECISION_SEND = cfg.allowDecisionSend;
     if (cfg) root.GW_REVIEW_TEMPLATES = normReviewTemplates(cfg.reviewTemplates);

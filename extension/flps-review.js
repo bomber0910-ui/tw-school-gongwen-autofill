@@ -22,6 +22,7 @@
  const risk=t=>/最速件|特別件|災損|防災|颱風|停課|緊急|資安事件|個案|陳情|申訴|性平|霸凌|家暴|兒少保護|身分證|名冊|個資|[A-Z][1289]\d{8}|09\d{8}/i.test(compact(t));
  const hold=why=>({key:'hold',title:'人工核對',why,note:'',tags:[]});
  function inspect(text,{attachment=false,conflict=false}={}){
+   if(globalThis.GW_UI_BUTTONS?.flps!==true)return hold('豐裡專用功能已關閉');
    const s=compact(text);
    if(restricted(s))return hold('密件或限閱，請回原系統');
    if(conflict)return hold('已有辦理紀錄、批示或簽稿，請先查同案歷程');

@@ -280,7 +280,7 @@
     flps.type = 'button';
     flps.className = 'gw-btn flps';
     flps.textContent = '送到校務站';
-    flps.title = '豐裡選用：本機初審與收文分流，僅預覽一般本文，不發布公告';
+    flps.title = '豐裡專用 AI 初審與收文分流，僅預覽一般本文，不發布公告';
     const moreBtn = doc.createElement('button');
     moreBtn.type = 'button';
     moreBtn.className = 'gw-btn more';
@@ -356,6 +356,13 @@
       menu.className = 'gw-more-menu';
       menu._anchor = moreBtn;
       const u = globalThis.GW_UI_BUTTONS || {};
+      if (u.flps === true) {
+        const route = doc.createElement('button');
+        route.type = 'button';
+        route.textContent = '送到校務站';
+        route.addEventListener('click', ev => { menu.remove(); run(ev, 'flps'); });
+        menu.appendChild(route);
+      }
       if (u.save !== false) {
         const b1 = doc.createElement('button');
         b1.type = 'button'; b1.textContent = '📥 存檔';
@@ -797,6 +804,7 @@
     }
     // 豐裡校務站／本機初審預設關閉，僅在設定頁明確勾選時顯示
     document.documentElement.classList.toggle('gw-hide-flps', u.flps !== true);
+    document.querySelector('.gw-more-menu')?.remove();
   }
   applyUiButtons();
   (globalThis.GW_CONFIG_READY || Promise.resolve()).then(applyUiButtons);

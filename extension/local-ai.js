@@ -10,7 +10,17 @@
 (function (root) {
   'use strict';
 
+  const enabled = () => root.GW_UI_BUTTONS?.flps === true;
+  const sessions = new Set();
+  let epoch = 0;
+  const destroy = s => { if (sessions.delete(s)) { try { s.destroy(); } catch (_) {} } };
+  if (typeof root.addEventListener === 'function') {
+    root.addEventListener('gw-config-changed', () => {
+      if (!enabled()) { epoch++; for (const s of sessions) destroy(s); }
+    });
+  }
   function getModelApi() {
+    if (!enabled()) return null;
     if (typeof root.LanguageModel !== 'undefined' && root.LanguageModel) return root.LanguageModel;
     if (root.ai && root.ai.languageModel) return root.ai.languageModel;
     return null;
@@ -51,7 +61,7 @@
   };
 
   function recommendByReview(templates, review) {
-    if (!Array.isArray(templates) || !templates.length || !review || !review.key || review.key === 'hold') return null;
+    if (!enabled() || !Array.isArray(templates) || !templates.length || !review || !review.key || review.key === 'hold') return null;
     const hints = KEY_KEYWORDS[review.key];
     if (!hints || !hints.length) return null;
     for (const kw of hints) {
@@ -68,13 +78,17 @@
   }
 
   async function suggestDraft({ title = '', summary = '', baseTemplate = '', reviewTitle = '' } = {}) {
+    const run = epoch;
+    const disabled = {ok:false,blocked:true,error:'豐裡專用功能已關閉'};
+    if (!enabled()) return disabled;
     const joined = `${title}\n${summary}`.trim();
     const R = root.FLPSReview;
-    if (R && (R.restricted(joined) || R.risk(joined))) {
+    if (!R || R.restricted(joined) || R.risk(joined)) {
       return { ok: false, blocked: true, error: '偵測到密件、限閱、急件或敏感／個資字樣，已停用本地 AI，請人工處理。' };
     }
     if (!joined) return { ok: false, error: '讀不到公文主旨文字，請先手動選用範本。' };
     const status = await checkAvailability();
+    if (!enabled() || epoch !== run) return disabled;
     if (status !== 'available') {
       return { ok: false, unavailable: true, status, error: '此電腦尚未啟用 Chrome 本地 AI（Gemini Nano），請直接點選下方建議範本。' };
     }
@@ -85,6 +99,8 @@
       session = await api.create({
         systemPrompt: '你是臺灣國小行政公文擬辦助手。請用繁體中文、公務禮貌語氣，只輸出一句簡潔的擬辦建議（最多 80 字），不可編造日期、文號或法條，不可輸出解釋或 Markdown。',
       });
+      sessions.add(session);
+      if (!enabled() || epoch !== run) return disabled;
       const prompt = [
         `公文主旨：${String(title).slice(0, 200)}`,
         summary ? `重點摘錄：${String(summary).slice(0, 300)}` : '',
@@ -96,6 +112,7 @@
         session.prompt(prompt),
         new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('timeout')), 12000); }),
       ]);
+      if (!enabled() || epoch !== run) return disabled;
       const text = String(result || '').replace(/\s+/g, ' ').trim().slice(0, 240);
       if (!text) return { ok: false, error: '本地 AI 未回傳有效文字，請改用下方範本。' };
       return { ok: true, text };
@@ -103,7 +120,7 @@
       return { ok: false, error: '本地 AI 產生逾時或暫時無法使用，請直接點選下方範本。' };
     } finally {
       if (timer) clearTimeout(timer);
-      try { if (session && typeof session.destroy === 'function') session.destroy(); } catch (e) { /* ignore */ }
+      destroy(session);
     }
   }
 

@@ -266,19 +266,24 @@ const guideHtml = fs.readFileSync(path.join(ROOT, 'hualien', '花蓮縣公文自
 assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up blocker FAQ');
 assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
 
-// 19. 回歸測試（v0.5.1 整合豐裡安全強化與本機初審模組，預設關閉不影響他校）
-assert.strictEqual(manifest.version, '0.5.1', 'manifest.json version must be 0.5.1');
+// 19. 回歸測試（v0.5.4 整合豐裡 AI 與安全強化：flpsAI 預設關閉、allowFlps 背景雙重鎖、匯出隔離、即時銷毀 session）
+assert.strictEqual(manifest.version, '0.5.4', 'manifest.json version must be 0.5.4');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-review.js')), 'missing flps-review.js');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-intake.js')), 'missing flps-intake.js');
 require(path.join(EXT, 'flps-review.js'));
 const flpsR = globalThis.FLPSReview;
-assert.strictEqual(flpsR.inspect('主旨：召開本縣研習會議。說明：請準時出席。').key, 'meeting', 'flps-review should classify meeting');
+globalThis.GW_UI_BUTTONS = { flps: false };
+assert.strictEqual(flpsR.inspect('主旨：召開本縣研習會議。說明：請準時出席。').key, 'hold', 'flps-review must hold when flpsAI is disabled');
+globalThis.GW_UI_BUTTONS = { flps: true };
+assert.strictEqual(flpsR.inspect('主旨：召開本縣研習會議。說明：請準時出席。').key, 'meeting', 'flps-review should classify meeting when enabled');
 assert.strictEqual(flpsR.inspect('密件\n主旨：測試').key, 'hold', 'flps-review must block restricted docs');
 assert.strictEqual(flpsR.inspect('主旨：性平事件調查通知').key, 'hold', 'flps-review must hold sensitive docs');
 assert.ok(/e\.isTrusted\s*&&\s*closestEl\(e\.target,\s*'#RadButtonOK'\)/.test(edmsMainCode), 'edms-main.js must require trusted human click for #RadButtonOK');
 assert.ok(/if \(job\.aiDraft\)\s*\{\s*job\.autoSend = false;/.test(edmsMainCode), 'edms-main.js must disable autoSend for aiDraft');
 const stCode = fs.readFileSync(path.join(EXT, 'sign-templates.js'), 'utf8');
-assert.ok(/DEFAULT_UI_BUTTONS[\s\S]{0,80}flps:\s*false/.test(stCode), 'flps button must default to false for county-wide release');
+assert.ok(/out\.flps\s*=\s*u\?\.flpsAI\s*===\s*true/.test(stCode), 'sign-templates must isolate flps behind explicit flpsAI consent');
+assert.ok(/async function allowFlps\(\)/.test(bgCode) && /flpsAI === true/.test(bgCode), 'background.js must double-check flpsAI via allowFlps()');
+assert.ok(/delete v\.uiButtons\.flpsAI/.test(optionsCode), 'options.js exportFile must strip flpsAI');
 assert.ok(/GDMS_LOGIN/.test(odisCode), 'odis.js must detect GDMS_LOGIN redirect on expired session');
 
 // 20. 回歸測試（純本地 AI local-ai.js：零連網、密件／個資必擋、舊電腦安全降級、範本智慧置頂）
@@ -291,6 +296,9 @@ const sampleTpls = [
   { label: '擬存參', text: '擬存參' },
   { label: '出差研習（公差假出席）', text: '職將報名參加研習' },
 ];
+globalThis.GW_UI_BUTTONS = { flps: false };
+assert.strictEqual(LA.recommendByReview(sampleTpls, { key: 'meeting', title: '會議活動' }), null, 'local-ai must stay disabled when flps is false');
+globalThis.GW_UI_BUTTONS = { flps: true };
 assert.strictEqual(LA.recommendByReview(sampleTpls, { key: 'meeting', title: '會議活動' }).index, 2, 'local-ai recommendByReview must pick meeting template');
 assert.strictEqual(LA.recommendByReview(sampleTpls, { key: 'announce', title: '轉知宣導' }).index, 0, 'local-ai recommendByReview must pick announce template');
 assert.strictEqual(LA.recommendByReview(sampleTpls, { key: 'inform', title: '存參候選' }).index, 1, 'local-ai recommendByReview must pick inform template');

@@ -240,7 +240,7 @@
           <div class="case-banner" hidden role="status"></div>
           <div class="cls" role="radiogroup" aria-label="檔號"></div>
           <div class="list"></div>
-          <button type="button" class="tpl gw-flps-here" style="flex:none;display:none">送到校務站 <small>豐裡選用 · 預覽本文</small></button>
+          <button type="button" class="tpl gw-flps-here" style="flex:none;display:none">送到校務站 <small>豐裡專用 · AI 初審</small></button>
           <label class="note"><input type="checkbox" class="auto"> <span class="auto-label">填好後自動傳送（陳核／會辦／核稿，系統會先儲存）</span></label>
           <div class="first-guard" hidden role="status"></div>
         </div>
@@ -550,7 +550,7 @@
       return;
     }
     const subj = readSubjectHint();
-    const flpsRev = globalThis.FLPSReview && subj ? globalThis.FLPSReview.inspect('主旨：' + subj) : null;
+    const flpsRev = globalThis.GW_UI_BUTTONS?.flps === true && globalThis.FLPSReview && subj ? globalThis.FLPSReview.inspect('主旨：' + subj) : null;
     const rec = (globalThis.GW_RECOMMEND_TEMPLATE ? globalThis.GW_RECOMMEND_TEMPLATE(T, subj) : null)
       || (globalThis.HLLocalAI && flpsRev ? globalThis.HLLocalAI.recommendByReview(T, flpsRev) : null);
     const coTag = (t) => (globalThis.GW_CO_SUMMARY ? globalThis.GW_CO_SUMMARY(t) : (t.coUnit ? '＋會辦' + (t.coUnitParent || t.coUnit) : ''));
@@ -567,11 +567,13 @@
     const aiBtn = $('.gw-local-ai-here');
     if (aiBtn && globalThis.HLLocalAI) {
       globalThis.HLLocalAI.checkAvailability().then((st) => {
-        if (st === 'available' && aiBtn.isConnected) aiBtn.hidden = false;
+        if (globalThis.GW_UI_BUTTONS?.flps === true && st === 'available' && aiBtn.isConnected) aiBtn.hidden = false;
       }).catch(() => {});
       aiBtn.addEventListener('click', async (e) => {
         e.preventDefault(); e.stopPropagation();
-        if (!e.isTrusted) return;
+        if (!e.isTrusted || globalThis.GW_UI_BUTTONS?.flps !== true) return;
+        const originalId = pageDocNo();
+        if (!originalId || readSubjectHint() !== subj) { say('請重新開啟同一件公文並核對文號。', true, 4800); return; }
         const origHtml = aiBtn.innerHTML;
         aiBtn.disabled = true;
         aiBtn.textContent = '✨ 本地 AI 草擬中…';
@@ -582,11 +584,12 @@
             baseTemplate: base,
             reviewTitle: flpsRev ? flpsRev.title : '',
           });
+          if (globalThis.GW_UI_BUTTONS?.flps !== true || !aiBtn.isConnected || originalId !== pageDocNo() || readSubjectHint() !== subj) return;
           if (!r || !r.ok) {
             say((r && r.error) || '本地 AI 無法產生建議，請直接點選上方範本', true, 7000);
           } else {
             const edited = window.prompt('✨ 本地 AI 擬辦草稿（純本機產生，可自行修改；按確定後只填入便簽，不會自動送出）：', r.text);
-            if (edited && edited.trim()) {
+            if (edited && edited.trim() && globalThis.GW_UI_BUTTONS?.flps === true && originalId === pageDocNo()) {
               const cls = shadow.querySelector('input[name=cls]:checked')?.value;
               const c = C.find((x) => x.cls === cls) || C[0];
               const level = (rec && T[rec.index] && T[rec.index].level) || (T[0] && T[0].level) || '第二層決行';
@@ -610,7 +613,7 @@
     globalThis.GW_FLPS?.fromEditor(signing && id && c && levels.length ? {
       id, levels, cls: c.cls + '/' + c.caseNo,
       fill: (text, level) => {
-        if (running || pageDocNo() !== id || !levels.includes(level) || !text.trim() || text.length > 500 || globalThis.FLPSReview?.restricted(text)) return false;
+        if (globalThis.GW_UI_BUTTONS?.flps !== true || running || pageDocNo() !== id || !levels.includes(level) || !text.trim() || text.length > 500 || globalThis.FLPSReview?.restricted(text)) return false;
         run({ docNo: id, text, level, fileClass: c.cls, caseNo: c.caseNo, label: '初審擬辦', autoSend: false, allowDecisionSend: false, aiDraft: true });
         return true;
       },

@@ -66,7 +66,7 @@
     const names = [...new Set(list.map((x) => x.parent || x.unit))];
     return '＋會辦' + names.join('、');
   }
-  const DEF_UI_BTNS = { post: true, save: true, email: true, sign: true, archive: true, flps: false };
+  const DEF_UI_BTNS = { post: true, save: true, email: true, sign: true, archive: true, flpsAI: false };
   function normUiBtns(u) {
     const out = { ...DEF_UI_BTNS };
     if (u && typeof u === 'object') {
@@ -914,6 +914,7 @@
   // ---------- 匯出／匯入 ----------
   function exportFile() {
     const v = clean();
+    delete v.uiButtons.flpsAI; // 共用設定不可移轉本機選配
     const withGroups = !!($('#export-with-groups') && $('#export-with-groups').checked);
     const hadGroups = Array.isArray(v.emailGroups) && v.emailGroups.length > 0;
     if (!withGroups) delete v.emailGroups;
@@ -937,7 +938,7 @@
           appendFileType: !!v.appendFileType, includeDocNoInMain: !!v.includeDocNoInMain,
           saveFolderFormat: normSaveFolderFormat(v.saveFolderFormat),
           allowDecisionSend: !!v.allowDecisionSend,
-          uiButtons: normUiBtns(v.uiButtons),
+          uiButtons: { ...normUiBtns(v.uiButtons), flpsAI: cfg?.uiButtons?.flpsAI === true },
           emailGroups: rawEmailGroups(v.emailGroups),
           classes: v.classes.map((c) => ({ cls: String(c.cls || ''), name: String(c.name || ''), caseNo: String(c.caseNo || '01') })),
           templates: v.templates.map((t) => normTpl(t)),
@@ -1484,21 +1485,23 @@
           ? '✓ Word 轉 PDF 本機元件：已安裝'
           : '○ Word 轉 PDF 本機元件：未安裝（選配，一般 PDF 與簽辦完全不受影響；需要時可在下方常見問題複製一鍵安裝指令）');
       }
-      // 偵測 Chrome 內建本地 AI（Gemini Nano / Prompt API）支援度
-      const aiApi = (typeof globalThis.LanguageModel !== 'undefined' && globalThis.LanguageModel)
-        || (globalThis.ai && globalThis.ai.languageModel) || null;
-      let aiLabel = '此電腦暫不支援（已自動使用 7 範本＋本機規則推薦）';
-      if (aiApi) {
-        try {
-          const st = typeof aiApi.availability === 'function'
-            ? await aiApi.availability()
-            : (typeof aiApi.capabilities === 'function' ? (await aiApi.capabilities())?.available : 'unavailable');
-          if (st === 'readily' || st === 'available') aiLabel = '✓ 可用（100% 本機推論、不出電腦、免 API Key）';
-          else if (st === 'after-download' || st === 'downloadable') aiLabel = '○ 可下載（約 2–4 GB 本機模型，未下載前自動使用 7 範本）';
-          else if (st === 'downloading') aiLabel = '○ 下載中（完成後自動啟用）';
-        } catch (e) { /* ignore */ }
+      if ((await store.get())?.uiButtons?.flpsAI === true) {
+        // 偵測 Chrome 內建本地 AI（Gemini Nano / Prompt API）支援度
+        const aiApi = (typeof globalThis.LanguageModel !== 'undefined' && globalThis.LanguageModel)
+          || (globalThis.ai && globalThis.ai.languageModel) || null;
+        let aiLabel = '此電腦暫不支援（已自動使用 7 範本＋本機規則推薦）';
+        if (aiApi) {
+          try {
+            const st = typeof aiApi.availability === 'function'
+              ? await aiApi.availability()
+              : (typeof aiApi.capabilities === 'function' ? (await aiApi.capabilities())?.available : 'unavailable');
+            if (st === 'readily' || st === 'available') aiLabel = '✓ 可用（100% 本機推論、不出電腦、免 API Key）';
+            else if (st === 'after-download' || st === 'downloadable') aiLabel = '○ 可下載（約 2–4 GB 本機模型，未下載前自動使用 7 範本）';
+            else if (st === 'downloading') aiLabel = '○ 下載中（完成後自動啟用）';
+          } catch (e) { /* ignore */ }
+        }
+        lines.push(`${aiLabel.startsWith('✓') ? '' : '○ '}Chrome 本地 AI（Gemini Nano）：${aiLabel}`);
       }
-      lines.push(`${aiLabel.startsWith('✓') ? '' : '○ '}Chrome 本地 AI（Gemini Nano）：${aiLabel}`);
       box.textContent = lines.join('\n');
     });
   }
