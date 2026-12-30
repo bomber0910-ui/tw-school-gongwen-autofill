@@ -19,7 +19,7 @@
  };
  const compact=t=>String(t||'').normalize('NFKC').replace(/[\s\u200B-\u200F\uFEFF]/g,'');
  const restricted=t=>/限閱|密件|機密|(?:密等(?:及解密條件或保密期限)?|保密期限|密別)[:：]*密(?!等)|密不錄由|限本人閱/.test(compact(t));
- const risk=t=>/最速件|特別件|災損|防災|颱風|停課|緊急|資安事件|個案|陳情|申訴|性平|霸凌|家暴|兒少保護|身分證|名冊|個資|[A-Z][1289]\d{8}|09\d{8}/i.test(compact(t));
+ const risk=t=>/最速件|特別件|災損|防災|颱風|停課|緊急|資安事件|個案|陳情|申訴|性平|性別事件|性騷擾|性侵害|性剝削|霸凌|家暴|家庭暴力|兒少保護|兒童及少年保護|校安通報|輔導紀錄|特殊教育學生鑑定|特教鑑定|中輟|身分證|名冊|個資|[A-Z][1289]\d{8}|09\d{8}/i.test(compact(t));
  const hold=why=>({key:'hold',title:'人工核對',why,note:'',tags:[]});
  function inspect(text,{attachment=false,conflict=false}={}){
    if(globalThis.GW_UI_BUTTONS?.flps!==true)return hold('豐裡專用功能已關閉');

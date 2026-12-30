@@ -267,7 +267,7 @@ assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up
 assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
 
 // 19. 回歸測試（v0.5.4 整合豐裡 AI 與安全強化：flpsAI 預設關閉、allowFlps 背景雙重鎖、匯出隔離、即時銷毀 session）
-assert.strictEqual(manifest.version, '0.5.6', 'manifest.json version must be 0.5.6');
+assert.strictEqual(manifest.version, '0.5.7', 'manifest.json version must be 0.5.7');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-review.js')), 'missing flps-review.js');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-intake.js')), 'missing flps-intake.js');
 require(path.join(EXT, 'flps-review.js'));
@@ -318,6 +318,15 @@ Promise.all([
   assert.ok(/data-director-preset="principal"/.test(optHtmlCode), 'options.html must provide principal quick preset button');
   assert.ok(/principal:\s*\{[\s\S]{0,80}office:\s*'校長室'/.test(optionsCode), 'options.js DIRECTOR_PRESETS must include principal');
   assert.ok(/const isPrincipal = v\.office === '校長室' \|\| \/校長\/\.test\(v\.title\);[\s\S]{0,120}!isPrincipal/.test(optionsCode), 'options.js validate() must allow principal without filing codes');
+  // 23. 回歸測試（阿凱老師 v0.5.5 審閱建議：9 組漏攔敏感詞全數攔截＋PRIVACY.md 誠實揭露外部校務站與 win-agy-cli）
+  globalThis.GW_UI_BUTTONS = { flps: true };
+  for (const kw of ['性別事件', '性騷擾', '性侵害', '家庭暴力', '兒童及少年保護', '校安通報', '輔導紀錄', '特殊教育學生鑑定', '中輟']) {
+    assert.strictEqual(flpsR.inspect(`主旨：有關${kw}事項。`).key, 'hold', `flps-review must hold sensitive keyword: ${kw}`);
+  }
+  const privacyMd = fs.readFileSync(path.join(ROOT, 'hualien', 'PRIVACY.md'), 'utf8');
+  assert.ok(/flps-intake\.js/.test(privacyMd) && /非純本機/.test(privacyMd), 'PRIVACY.md must disclose external intake flow');
+  assert.ok(/10 個純英文分類旗標/.test(privacyMd), 'PRIVACY.md must disclose win-agy-cli tag-only design');
+  assert.ok(/使用生成式 AI 參考指引/.test(privacyMd), 'PRIVACY.md must reference Executive Yuan generative AI guidelines');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);
