@@ -797,6 +797,41 @@
       : ((document.getElementById('content_title') || document.getElementById('news_title_input') || form.title || {}).value || '').trim();
     if ((curTitle || existing > 0) &&
       !window.confirm('表單上已經有內容，要用公文內容覆蓋嗎？')) return;
+    // 校網公開發布前二次安全檢核：8 大類敏感詞＋非公開用語（純本機、零外傳）
+    const pubHtml = currentHtml();
+    const pubText = (() => {
+      try {
+        const tmp = document.createElement('div');
+        tmp.innerHTML = pubHtml;
+        return tmp.textContent || '';
+      } catch (e) { return ''; }
+    })();
+    const attNames = state.attachments.filter((x) => x.include).map((x) => `${x.name || ''} ${x.file ? x.file.name : ''}`).join(' ');
+    if (globalThis.HLSensitiveReview && typeof globalThis.HLSensitiveReview.checkPublicRisk === 'function'
+      && globalThis.HLSensitiveReview.checkPublicRisk(`${title} ${pubText} ${attNames}`)) {
+      const okPub = window.confirm('⚠ 公開範圍安全提醒：偵測到可能涉及敏感、個資或「不得公開／內部使用／禁止轉載／名單」等字樣。\n\n校網為公開頁面，確定要繼續帶入表單嗎？（按「取消」最安全，請先人工核對後再決定）');
+      if (!okPub) return;
+    }
+    // 30 分鐘內同標題防重複發文提醒（純本機 SHA-256 摘要，不儲存明文標題）
+    const titleHash = await (async () => {
+      try {
+        if (!crypto || !crypto.subtle) return '';
+        const normT = title.normalize('NFKC').replace(/[\s\u200B\uFEFF]/g, '');
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(normT));
+        return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('');
+      } catch (e) { return ''; }
+    })();
+    if (titleHash && hasChromeStorage) {
+      try {
+        const r = await chrome.storage.local.get('hlRecentPosts');
+        const list = Array.isArray(r && r.hlRecentPosts) ? r.hlRecentPosts : [];
+        const recent = list.filter((x) => x && x.id && Date.now() - Number(x.at) < 1800000);
+        if (recent.some((x) => x.id === titleHash)) {
+          const okDup = window.confirm('⚠ 防重複公告提醒：30 分鐘內已在此電腦送出過相同標題的公告，請先確認校網是否已發布。\n\n確定仍要繼續帶入嗎？');
+          if (!okDup) return;
+        }
+      } catch (e) { /* ignore */ }
+    }
 
     filling = true;
     ui.fill.disabled = true;
@@ -899,6 +934,22 @@
         bumpManualPostStat();
       }
       if (state) state.filledOk = true;
+      // 僅在真人按下校網原生送出鍵時，記錄標題 SHA-256 摘要 30 分鐘供防重複發文提醒
+      if (titleHash && hasChromeStorage && form) {
+        if (form._hlDupTrack) form.removeEventListener('submit', form._hlDupTrack, true);
+        const dupTrack = (ev) => {
+          if (!ev.isTrusted) return;
+          const now = Date.now();
+          chrome.storage.local.get('hlRecentPosts').then((r) => {
+            const list = Array.isArray(r && r.hlRecentPosts) ? r.hlRecentPosts : [];
+            const recent = list.filter((x) => x && x.id && now - Number(x.at) < 1800000 && x.id !== titleHash);
+            recent.push({ id: titleHash, at: now });
+            chrome.storage.local.set({ hlRecentPosts: recent.slice(-20) }).catch(() => {});
+          }).catch(() => {});
+        };
+        form._hlDupTrack = dupTrack;
+        form.addEventListener('submit', dupTrack, true);
+      }
       window.scrollTo({ top: Math.max(0, form.getBoundingClientRect().top + window.scrollY - 80), behavior: 'smooth' });
       toast(`已填好：標題、內文、${ui.tag.value ? '標籤「' + ui.tag.value + '」、' : ''}${dt.files.length} 個附檔、下架時間。\n請確認「文章分類」與內容，沒問題再按下方「儲存」（小幫手不會自動發布）。`);
     } catch (err) {

@@ -40,6 +40,9 @@
  ];
  const RISK_RE=new RegExp(RISK_GROUPS.join('|'),'i');
  const risk=t=>RISK_RE.test(compact(t));
+ // 校網公開發布前額外攔截之非公開／個資用語
+ const NO_PUBLIC_RE=/不得公開|不宜公開|禁止公開|內部使用|不公開|禁止轉載|限校內|限內部|保密資料|戶籍|出生日期|聯絡清冊/;
+ const checkPublicRisk=t=>restricted(t)||risk(t)||NO_PUBLIC_RE.test(compact(t));
  const hold=why=>({key:'hold',title:'人工核對',why,note:'',tags:[]});
  function inspect(text,{attachment=false,conflict=false}={}){
    const s=compact(text);
@@ -56,5 +59,5 @@
    const why=[tags.filter(t=>advice[t]).map(t=>advice[t][0]).join('、'),tags.includes('deadline')?'須核對期限':'',tags.includes('attachment')?'附件未判讀':'',dates.length?'原文日期（含發文日） '+dates.slice(0,6).join('、'):''].filter(Boolean).join(' · ');
    return {key,tags,title:advice[key][0],note:advice[key][1],why};
  }
- globalThis.HLSensitiveReview={inspect,restricted,risk,hold};
+ globalThis.HLSensitiveReview={inspect,restricted,risk,checkPublicRisk,hold};
 })();

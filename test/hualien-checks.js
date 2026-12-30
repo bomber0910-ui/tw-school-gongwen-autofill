@@ -267,7 +267,7 @@ assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up
 assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
 
 // 19. 回歸測試（v0.5.13 花蓮縣公版收斂：移除豐裡專屬選項與單校網址、保留 sensitive-review.js 常駐安全防護）
-assert.strictEqual(manifest.version, '0.5.13', 'manifest.json version must be 0.5.13');
+assert.strictEqual(manifest.version, '0.5.14', 'manifest.json version must be 0.5.14');
 assert.ok(fs.existsSync(path.join(EXT, 'sensitive-review.js')), 'missing sensitive-review.js');
 assert.ok(!fs.existsSync(path.join(EXT, 'flps-review.js')), 'flps-review.js must be renamed to sensitive-review.js');
 assert.ok(!fs.existsSync(path.join(EXT, 'flps-intake.js')), 'flps-intake.js must be removed from public county edition');
@@ -357,6 +357,14 @@ Promise.all([
     assert.strictEqual(senR.inspect(`主旨：有關${kw}事項。`).key, 'hold', `sensitive-review must hold strict sensitive keyword: ${kw}`);
   }
   assert.strictEqual(senR.inspect('主旨：召開本縣教師專業成長研習會議。說明：請準時出席。').key, 'meeting', 'ordinary public workshop must still classify as meeting');
+  // 30. 回歸測試（v0.5.14 吸收純本機安全亮點：校網公開發布前二次攔截＋30 分鐘同標題 SHA-256 防重複發文提醒）
+  for (const kw of ['不得公開', '不宜公開', '禁止公開', '內部使用', '禁止轉載', '限校內', '戶籍', '聯絡清冊']) {
+    assert.strictEqual(senR.checkPublicRisk(`測試內容含${kw}`), true, `checkPublicRisk must flag non-public keyword: ${kw}`);
+  }
+  assert.strictEqual(senR.checkPublicRisk('本縣辦理教師專業成長研習，歡迎報名參加。'), false, 'checkPublicRisk must allow ordinary public workshop');
+  const postScript = manifest.content_scripts.find((c) => (c.matches || []).some((m) => m.includes('post.php')) && (c.js || []).includes('panel.js'));
+  assert.ok(postScript && postScript.js.includes('sensitive-review.js'), 'manifest must load sensitive-review.js before panel.js on post.php');
+  assert.ok(/checkPublicRisk\(/.test(panelCode) && /hlRecentPosts/.test(panelCode) && /SHA-256/.test(panelCode), 'panel.js must run public-risk check and SHA-256 30-min duplicate guard');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);
