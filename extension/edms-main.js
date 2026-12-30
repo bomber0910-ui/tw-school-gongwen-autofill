@@ -791,8 +791,10 @@
     }
     let subject = '', agency = '', date = '', docNo = '';
     for (const d of docs) {
+      // 排除空白便簽本身：只認含「發文日期」或「發文字號」的來文框架
+      if (d.querySelector && d.querySelector('#editor1, .cke_editable')) continue;
       const t = (d.body && d.body.innerText) || '';
-      if (!t || !/主\s*旨\s*[：:]/.test(t)) continue;
+      if (!t || !/主\s*旨\s*[：:]/.test(t) || !/(?:發\s*文\s*日\s*期|發\s*文\s*字\s*號)\s*[：:]/.test(t)) continue;
       if (!subject) {
         const ms = t.match(/主\s*旨\s*[：:]\s*([^\n]+(?:\n(?!說\s*明|正\s*本|副\s*本|開\s*會)[^\n]+){0,3})/);
         if (ms) subject = ms[1].replace(/\s+/g, ' ').trim();
@@ -816,9 +818,12 @@
   }
   function fillMemoSectionIfEmpty(sectionEl, value, label) {
     if (!sectionEl || !value) return;
-    const rawText = String(sectionEl.getText ? sectionEl.getText() : '').replace(new RegExp(`^\\s*${label}\\s*[：:]?\\s*`), '').replace(/\s+/g, '');
-    if (rawText) return; // 已有內容就保留，絕不覆蓋
-    sectionEl.setText(value);
+    const orig = String(sectionEl.getText ? sectionEl.getText() : '');
+    const labelPrefixRe = new RegExp(`^\\s*${label}\\s*[：:]\\s*`);
+    const hasInlineLabel = labelPrefixRe.test(orig);
+    const bodyOnly = orig.replace(new RegExp(`^\\s*${label}\\s*[：:]?\\s*`), '').replace(/\s+/g, '');
+    if (bodyOnly) return; // 已有內容就保留，絕不覆蓋
+    sectionEl.setText(hasInlineLabel ? `${label}：${value}` : value);
   }
   async function setContent(text) {
     const e = window.CKEDITOR && window.CKEDITOR.instances && window.CKEDITOR.instances.editor1;
@@ -1402,8 +1407,10 @@
     let speed = '';
     let bodyText = '';
     for (const d of docs) {
+      // 排除空白便簽本身：只認含「發文日期」或「發文字號」的來文框架
+      if (d.querySelector && d.querySelector('#editor1, .cke_editable')) continue;
       const t = (d.body && d.body.innerText) || '';
-      if (!t || !/主\s*旨\s*[：:]/.test(t)) continue;
+      if (!t || !/主\s*旨\s*[：:]/.test(t) || !/(?:發\s*文\s*日\s*期|發\s*文\s*字\s*號)\s*[：:]/.test(t)) continue;
       if (!subject) {
         const ms = t.match(/主\s*旨\s*[：:]\s*([^\n]+(?:\n(?!說\s*明|正\s*本|副\s*本|開\s*會)[^\n]+){0,3})/);
         if (ms) subject = ms[1].replace(/\s+/g, ' ').trim();

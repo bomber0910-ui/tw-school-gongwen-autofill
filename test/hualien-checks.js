@@ -338,7 +338,9 @@ Promise.all([
   // 26. 回歸測試（v0.5.9 花蓮三段式便簽自動補填空白之主旨與說明，且不覆蓋既有內容、不編造缺欄）
   assert.ok(/function readIncomingForMemo\(\)/.test(edmsMainCode), 'edms-main.js must extract incoming doc metadata for Hualien memo');
   assert.ok(/function fillMemoSectionIfEmpty\(/.test(edmsMainCode), 'edms-main.js must only fill empty 主旨/說明 sections');
-  assert.ok(/if \(rawText\) return;/.test(edmsMainCode), 'edms-main.js fillMemoSectionIfEmpty must preserve existing content');
+  assert.ok(/if \(bodyOnly\) return;/.test(edmsMainCode), 'edms-main.js fillMemoSectionIfEmpty must preserve existing content');
+  assert.ok(/hasInlineLabel/.test(edmsMainCode), 'edms-main.js fillMemoSectionIfEmpty must preserve inline label prefix');
+  assert.ok(/發\\s\*文\\s\*日\\s\*期\|發\\s\*文\\s\*字\\s\*號/.test(edmsMainCode), 'edms-main.js readIncomingForMemo must require incoming letter markers');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);
