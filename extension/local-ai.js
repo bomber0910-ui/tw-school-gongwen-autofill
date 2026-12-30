@@ -3,22 +3,17 @@
  *
  * 資安與隱私原則：
  *   1. 100% 本機推論、零外部網路連線、零 API Key、0 元免費。
- *   2. 強制先通過 FLPSReview（密件／限閱／個資／性平／霸凌）檢查；敏感件一律拒絕進入模型。
+ *   2. 強制先通過 HLSensitiveReview（密件／限閱／個資／性平／霸凌等 8 大類）檢查；敏感件一律拒絕進入模型。
  *   3. 舊電腦或不支援的 Chrome 自動回傳 'unavailable'，無縫退回「7 範本＋本機規則推薦」。
  *   4. 只產生待審閱的擬辦草稿，絕不自動送出或覆蓋已寫內容。
  */
 (function (root) {
   'use strict';
 
-  const enabled = () => root.GW_UI_BUTTONS?.flps === true;
+  const enabled = () => true;
   const sessions = new Set();
   let epoch = 0;
   const destroy = s => { if (sessions.delete(s)) { try { s.destroy(); } catch (_) {} } };
-  if (typeof root.addEventListener === 'function') {
-    root.addEventListener('gw-config-changed', () => {
-      if (!enabled()) { epoch++; for (const s of sessions) destroy(s); }
-    });
-  }
   function getModelApi() {
     if (!enabled()) return null;
     if (typeof root.LanguageModel !== 'undefined' && root.LanguageModel) return root.LanguageModel;
@@ -48,7 +43,7 @@
     return 'unavailable';
   }
 
-  // 純本機規則保底：依 FLPSReview 8 類初審結果，從既有範本清單挑出最適合置頂的範本
+  // 純本機規則保底：依 HLSensitiveReview 8 類初審結果，從既有範本清單挑出最適合置頂的範本
   const KEY_KEYWORDS = {
     settle: ['核銷', '結報', '經費', '依說明'],
     approval: ['核定', '依說明', '陳 鈞長'],
@@ -79,10 +74,10 @@
 
   async function suggestDraft({ title = '', summary = '', baseTemplate = '', reviewTitle = '' } = {}) {
     const run = epoch;
-    const disabled = {ok:false,blocked:true,error:'豐裡專用功能已關閉'};
+    const disabled = {ok:false,blocked:true,error:'本地 AI 功能已停用'};
     if (!enabled()) return disabled;
     const joined = `${title}\n${summary}`.trim();
-    const R = root.FLPSReview;
+    const R = root.HLSensitiveReview;
     if (!R || R.restricted(joined) || R.risk(joined)) {
       return { ok: false, blocked: true, error: '偵測到密件、限閱、急件或敏感／個資字樣，已停用本地 AI，請人工處理。' };
     }

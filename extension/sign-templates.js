@@ -90,7 +90,7 @@
     return { field: 'unit', tpl: String(t.label || ''), unit: bad.unit, msg: `「${bad.unit}」是範例字，請改成貴校實際會辦對象的全名` };
   };
 
-  const DEFAULT_UI_BUTTONS = { post: true, save: true, email: true, sign: true, archive: true, flps: false };
+  const DEFAULT_UI_BUTTONS = { post: true, save: true, email: true, sign: true, archive: true };
   function normUiButtons(u) {
     const out = { ...DEFAULT_UI_BUTTONS };
     if (u && typeof u === 'object') {
@@ -98,8 +98,6 @@
         if (typeof u[k] === 'boolean') out[k] = u[k];
       }
     }
-    // v0.5.0 儲存的 flps:true 可能是舊版預設值，不代表本人同意開啟 AI。
-    out.flps = u?.flpsAI === true;
     return out;
   }
   function normalizeEmailList(raw) {

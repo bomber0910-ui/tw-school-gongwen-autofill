@@ -42,7 +42,6 @@
  const risk=t=>RISK_RE.test(compact(t));
  const hold=why=>({key:'hold',title:'人工核對',why,note:'',tags:[]});
  function inspect(text,{attachment=false,conflict=false}={}){
-   if(globalThis.GW_UI_BUTTONS?.flps!==true)return hold('豐裡專用功能已關閉');
    const s=compact(text);
    if(restricted(s))return hold('密件或限閱，請回原系統');
    if(conflict)return hold('已有辦理紀錄、批示或簽稿，請先查同案歷程');
@@ -57,20 +56,5 @@
    const why=[tags.filter(t=>advice[t]).map(t=>advice[t][0]).join('、'),tags.includes('deadline')?'須核對期限':'',tags.includes('attachment')?'附件未判讀':'',dates.length?'原文日期（含發文日） '+dates.slice(0,6).join('、'):''].filter(Boolean).join(' · ');
    return {key,tags,title:advice[key][0],note:advice[key][1],why};
  }
- async function evaluate(text,meta,useCli){
-   const r=inspect(text,meta);
-   if(!r.note||!useCli)return r;
-   try{
-     const result=await chrome.runtime.sendMessage({type:'FLPS_REVIEW',tags:r.tags});
-     if(result?.ok&&result.pick==='hold')return hold('CLI 建議保留，請核對');
-     if(result?.ok&&r.tags.includes(result.pick)&&advice[result.pick]){
-       if(result.pick!==r.key)return hold('CLI 與本機建議不同，請核對');
-       r.why='CLI 複核一致 · '+r.why;
-       return r;
-     }
-   }catch{}
-   r.why='CLI 未能核對，僅本機建議 · '+r.why;r.offline=true;
-   return r;
- }
- globalThis.FLPSReview={inspect,evaluate,restricted,risk,hold};
+ globalThis.HLSensitiveReview={inspect,restricted,risk,hold};
 })();

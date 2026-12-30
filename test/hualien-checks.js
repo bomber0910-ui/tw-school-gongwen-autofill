@@ -21,7 +21,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'ut
 assert.ok(!manifest.permissions.includes('debugger'), 'manifest.json must NOT contain debugger permission');
 assert.ok(manifest.host_permissions.includes('https://odis.hl.gov.tw/*'), 'missing odis.hl.gov.tw host permission');
 assert.ok(manifest.host_permissions.includes('https://edms.hl.gov.tw/*'), 'missing edms.hl.gov.tw host permission');
-assert.ok((manifest.optional_host_permissions || []).includes('https://*.hlc.edu.tw/*'), 'missing *.hlc.edu.tw optional host permission');
+assert.ok(manifest.host_permissions.includes('https://*.hlc.edu.tw/*'), 'missing *.hlc.edu.tw host permission');
 
 const jsFiles = fs.readdirSync(EXT).filter((f) => f.endsWith('.js'));
 const failures = [];
@@ -266,24 +266,22 @@ const guideHtml = fs.readFileSync(path.join(ROOT, 'hualien', '花蓮縣公文自
 assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up blocker FAQ');
 assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
 
-// 19. 回歸測試（v0.5.4 整合豐裡 AI 與安全強化：flpsAI 預設關閉、allowFlps 背景雙重鎖、匯出隔離、即時銷毀 session）
-assert.strictEqual(manifest.version, '0.5.12', 'manifest.json version must be 0.5.12');
-assert.ok(fs.existsSync(path.join(EXT, 'flps-review.js')), 'missing flps-review.js');
-assert.ok(fs.existsSync(path.join(EXT, 'flps-intake.js')), 'missing flps-intake.js');
-require(path.join(EXT, 'flps-review.js'));
-const flpsR = globalThis.FLPSReview;
-globalThis.GW_UI_BUTTONS = { flps: false };
-assert.strictEqual(flpsR.inspect('主旨：召開本縣研習會議。說明：請準時出席。').key, 'hold', 'flps-review must hold when flpsAI is disabled');
-globalThis.GW_UI_BUTTONS = { flps: true };
-assert.strictEqual(flpsR.inspect('主旨：召開本縣研習會議。說明：請準時出席。').key, 'meeting', 'flps-review should classify meeting when enabled');
-assert.strictEqual(flpsR.inspect('密件\n主旨：測試').key, 'hold', 'flps-review must block restricted docs');
-assert.strictEqual(flpsR.inspect('主旨：性平事件調查通知').key, 'hold', 'flps-review must hold sensitive docs');
+// 19. 回歸測試（v0.5.13 花蓮縣公版收斂：移除豐裡專屬選項與單校網址、保留 sensitive-review.js 常駐安全防護）
+assert.strictEqual(manifest.version, '0.5.13', 'manifest.json version must be 0.5.13');
+assert.ok(fs.existsSync(path.join(EXT, 'sensitive-review.js')), 'missing sensitive-review.js');
+assert.ok(!fs.existsSync(path.join(EXT, 'flps-review.js')), 'flps-review.js must be renamed to sensitive-review.js');
+assert.ok(!fs.existsSync(path.join(EXT, 'flps-intake.js')), 'flps-intake.js must be removed from public county edition');
+assert.ok(!fs.existsSync(path.join(EXT, 'native', 'flps-agent.cjs')), 'flps-agent.cjs must be removed from public county edition');
+assert.ok(manifest.host_permissions.includes('https://*.hlc.edu.tw/*'), 'manifest must use county-wide *.hlc.edu.tw');
+assert.ok(!/llps\.hlc\.edu\.tw|flps\.hlc\.edu\.tw/.test(JSON.stringify(manifest)), 'manifest must NOT contain single-school domains');
+assert.ok(!/豐裡|送到校務站|flpsAI|flps-intake|flps-agent/i.test(fs.readFileSync(path.join(EXT, 'options.html'), 'utf8')), 'options.html must NOT contain Fengli options');
+require(path.join(EXT, 'sensitive-review.js'));
+const senR = globalThis.HLSensitiveReview;
+assert.strictEqual(senR.inspect('主旨：召開本縣研習會議。說明：請準時出席。').key, 'meeting', 'sensitive-review should classify meeting by default');
+assert.strictEqual(senR.inspect('密件\n主旨：測試').key, 'hold', 'sensitive-review must block restricted docs');
+assert.strictEqual(senR.inspect('主旨：性平事件調查通知').key, 'hold', 'sensitive-review must hold sensitive docs');
 assert.ok(/e\.isTrusted\s*&&\s*closestEl\(e\.target,\s*'#RadButtonOK'\)/.test(edmsMainCode), 'edms-main.js must require trusted human click for #RadButtonOK');
 assert.ok(/if \(job\.aiDraft\)\s*\{\s*job\.autoSend = false;/.test(edmsMainCode), 'edms-main.js must disable autoSend for aiDraft');
-const stCode = fs.readFileSync(path.join(EXT, 'sign-templates.js'), 'utf8');
-assert.ok(/out\.flps\s*=\s*u\?\.flpsAI\s*===\s*true/.test(stCode), 'sign-templates must isolate flps behind explicit flpsAI consent');
-assert.ok(/async function allowFlps\(\)/.test(bgCode) && /flpsAI === true/.test(bgCode), 'background.js must double-check flpsAI via allowFlps()');
-assert.ok(/delete v\.uiButtons\.flpsAI/.test(optionsCode), 'options.js exportFile must strip flpsAI');
 assert.ok(/GDMS_LOGIN/.test(odisCode), 'odis.js must detect GDMS_LOGIN redirect on expired session');
 
 // 20. 回歸測試（純本地 AI local-ai.js：零連網、密件／個資必擋、舊電腦安全降級、範本智慧置頂）
@@ -296,9 +294,6 @@ const sampleTpls = [
   { label: '擬存參', text: '擬存參' },
   { label: '出差研習（公差假出席）', text: '職將報名參加研習' },
 ];
-globalThis.GW_UI_BUTTONS = { flps: false };
-assert.strictEqual(LA.recommendByReview(sampleTpls, { key: 'meeting', title: '會議活動' }), null, 'local-ai must stay disabled when flps is false');
-globalThis.GW_UI_BUTTONS = { flps: true };
 assert.strictEqual(LA.recommendByReview(sampleTpls, { key: 'meeting', title: '會議活動' }).index, 2, 'local-ai recommendByReview must pick meeting template');
 assert.strictEqual(LA.recommendByReview(sampleTpls, { key: 'announce', title: '轉知宣導' }).index, 0, 'local-ai recommendByReview must pick announce template');
 assert.strictEqual(LA.recommendByReview(sampleTpls, { key: 'inform', title: '存參候選' }).index, 1, 'local-ai recommendByReview must pick inform template');
@@ -318,14 +313,12 @@ Promise.all([
   assert.ok(/data-director-preset="principal"/.test(optHtmlCode), 'options.html must provide principal quick preset button');
   assert.ok(/principal:\s*\{[\s\S]{0,80}office:\s*'校長室'/.test(optionsCode), 'options.js DIRECTOR_PRESETS must include principal');
   assert.ok(/const isPrincipal = v\.office === '校長室' \|\| \/校長\/\.test\(v\.title\);[\s\S]{0,120}!isPrincipal/.test(optionsCode), 'options.js validate() must allow principal without filing codes');
-  // 23. 回歸測試（阿凱老師 v0.5.5 審閱建議：9 組漏攔敏感詞全數攔截＋PRIVACY.md 誠實揭露外部校務站與 win-agy-cli）
-  globalThis.GW_UI_BUTTONS = { flps: true };
+  // 23. 回歸測試（阿凱老師 v0.5.5 審閱建議：9 組漏攔敏感詞全數攔截＋PRIVACY.md 明確宣告 100% 本機與行政院 AI 指引）
   for (const kw of ['性別事件', '性騷擾', '性侵害', '家庭暴力', '兒童及少年保護', '校安通報', '輔導紀錄', '特殊教育學生鑑定', '中輟']) {
-    assert.strictEqual(flpsR.inspect(`主旨：有關${kw}事項。`).key, 'hold', `flps-review must hold sensitive keyword: ${kw}`);
+    assert.strictEqual(senR.inspect(`主旨：有關${kw}事項。`).key, 'hold', `sensitive-review must hold sensitive keyword: ${kw}`);
   }
   const privacyMd = fs.readFileSync(path.join(ROOT, 'hualien', 'PRIVACY.md'), 'utf8');
-  assert.ok(/flps-intake\.js/.test(privacyMd) && /非純本機/.test(privacyMd), 'PRIVACY.md must disclose external intake flow');
-  assert.ok(/10 個純英文分類旗標/.test(privacyMd), 'PRIVACY.md must disclose win-agy-cli tag-only design');
+  assert.ok(/sensitive-review\.js/.test(privacyMd) && !/flps-intake\.js|flps-agent\.cjs|豐裡/.test(privacyMd), 'PRIVACY.md must describe county-wide local edition with no Fengli residuals');
   assert.ok(/使用生成式 AI 參考指引/.test(privacyMd), 'PRIVACY.md must reference Executive Yuan generative AI guidelines');
   // 24. 回歸測試（GEMINI.md 8 條鐵律收斂：教學手冊版號必同步、移除不可達自動點確定文案、hlc-news 引用句規則對齊）
   assert.ok(guideHtml.includes(`v${manifest.version}｜互動式教學手冊`), `tutorial guide title must match manifest v${manifest.version}`);
@@ -348,12 +341,12 @@ Promise.all([
   assert.ok(/if \(tChk && !tChk\.unified\)/.test(edmsMainCode), 'edms-main.js must refuse overwriting Hualien 3-section memo with review opinion');
   assert.ok(/ev\.data\.steps\.length === 1 && ev\.data\.steps\[0\] === '意見'/.test(edmsCode), 'edms.js must display clear manual-OK message after filling decision opinion');
   // 28. 回歸測試（v0.5.11 校長模式精簡：免填檔號仍更新 GW_PROFILE、僅顯示「決行意見」、隱藏擬辦範本與分頁）
+  const stCode = fs.readFileSync(path.join(EXT, 'sign-templates.js'), 'utf8');
   assert.ok(/if \(cfg\) root\.GW_PROFILE = \{ office: cfg\.office \|\| '', title: cfg\.title \|\| '' \};[\s\S]{0,160}const ok = !!\(cfg && Array\.isArray\(cfg\.templates\)/.test(stCode), 'sign-templates.js must update GW_PROFILE even when classes is empty (principal)');
   assert.ok(/function isPrincipalProfile\(\)/.test(edmsCode) && /const principalOnly = isPrincipal && hasReview;/.test(edmsCode), 'edms.js must compute principalOnly mode');
   assert.ok(/決行意見（自動填入意見欄）/.test(edmsCode) && /<div class="rv-group">決行意見<\/div>/.test(edmsCode), 'edms.js must rename label to 決行意見 for principal');
   assert.ok(/const isPrincipalCfg =/.test(optionsCode) && /'我的決行意見'/.test(optionsCode) && /rv\.check = \[\]/.test(optionsCode), 'options.js must show only 決行意見 and auto-merge legacy check items for principal');
   // 29. 回歸測試（v0.5.12 最嚴謹 8 大類學校敏感詞矩陣：寧可誤攔，不可漏攔）
-  globalThis.GW_UI_BUTTONS = { flps: true };
   for (const kw of [
     '學生自我傷害', '教師考核會', '學生名單', '性別平等教育委員會會議紀錄',
     '自傷', '自殺', '體罰', '不當管教', 'IEP', '個別化教育計畫', '低收入戶',
@@ -361,9 +354,9 @@ Promise.all([
     '政風', '法院', '地檢署', '審計', '媒體', '診斷證明', '銀行帳號', '清冊',
     '學 生 名 單', '性 別 平 等 教 育 委 員 會', '底價', '評選委員', '群聚', '停班停課', '毒品',
   ]) {
-    assert.strictEqual(flpsR.inspect(`主旨：有關${kw}事項。`).key, 'hold', `flps-review must hold strict sensitive keyword: ${kw}`);
+    assert.strictEqual(senR.inspect(`主旨：有關${kw}事項。`).key, 'hold', `sensitive-review must hold strict sensitive keyword: ${kw}`);
   }
-  assert.strictEqual(flpsR.inspect('主旨：召開本縣教師專業成長研習會議。說明：請準時出席。').key, 'meeting', 'ordinary public workshop must still classify as meeting');
+  assert.strictEqual(senR.inspect('主旨：召開本縣教師專業成長研習會議。說明：請準時出席。').key, 'meeting', 'ordinary public workshop must still classify as meeting');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);

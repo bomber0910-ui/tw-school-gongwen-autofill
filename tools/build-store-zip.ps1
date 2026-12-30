@@ -76,13 +76,13 @@ try {
       },
       [ordered]@{
         matches = @('https://odis.hl.gov.tw/*')
-        js = @('edition.js', 'diag.js', 'sign-templates.js', 'flps-review.js', 'odis.js')
+        js = @('edition.js', 'diag.js', 'sign-templates.js', 'sensitive-review.js', 'odis.js')
         all_frames = $true
         run_at = 'document_idle'
       },
       [ordered]@{
         matches = @('https://edms.hl.gov.tw/DocEditorHome*')
-        js = @('edition.js', 'diag.js', 'sign-templates.js', 'flps-review.js', 'local-ai.js', 'edms.js')
+        js = @('edition.js', 'diag.js', 'sign-templates.js', 'sensitive-review.js', 'local-ai.js', 'edms.js')
         run_at = 'document_idle'
       },
       [ordered]@{
@@ -104,7 +104,7 @@ try {
 
   # Safety audit inside staged folder
   $checkFiles = Get-ChildItem $stage -Recurse -File -Include '*.js','*.html','*.json','*.ps1'
-  $badHits = $checkFiles | Select-String -Pattern 'flps-funding\.hcs1210\.chatgpt\.site|mgngigfchifffeiajgekeeadcoglcfbe|tycg\.gov\.tw|tyc\.edu\.tw|\bsmes\b|llps\.hlc\.edu\.tw|flps\.hlc\.edu\.tw'
+  $badHits = $checkFiles | Select-String -Pattern 'flps-funding\.hcs1210\.chatgpt\.site|mgngigfchifffeiajgekeeadcoglcfbe|tycg\.gov\.tw|tyc\.edu\.tw|\bsmes\b|llps\.hlc\.edu\.tw|flps\.hlc\.edu\.tw|豐裡|送到校務站|flps-intake|flps-agent'
   if ($badHits) {
     Write-Output 'ERROR: forbidden single-school or residual references found in store stage:'
     $badHits | ForEach-Object { Write-Output "  $($_.Filename):$($_.LineNumber): $($_.Line.Trim())" }

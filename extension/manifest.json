@@ -2,22 +2,18 @@
   "manifest_version": 3,
   "name": "花蓮縣公文自動填入小幫手",
   "short_name": "花蓮公文小幫手",
-  "version": "0.5.12",
-  "description": "花蓮縣公文小幫手封測版，支援簽辦、歸檔核對、校網公告及轉寄草稿。豐裡專用 AI 與校務站預設關閉，須在「我的設定」啟用。",
+  "version": "0.5.13",
+  "description": "協助花蓮縣國中小簡化公文簽辦、決行意見、存檔命名、無障礙校網公告（XOOPS TadNews）、處務公告轉草稿與本機 Email 轉寄。全程本機執行，不接外部 AI，不讀取自然人憑證 PIN 碼。",
   "permissions": [
     "storage",
     "downloads",
     "nativeMessaging"
   ],
   "host_permissions": [
-    "https://www.llps.hlc.edu.tw/*",
-    "https://www.flps.hlc.edu.tw/*",
+    "https://*.hlc.edu.tw/*",
     "https://odis.hl.gov.tw/*",
     "https://edms.hl.gov.tw/*",
     "https://news.hlc.edu.tw/*"
-  ],
-  "optional_host_permissions": [
-    "https://*.hlc.edu.tw/*"
   ],
   "background": {
     "service_worker": "background.js"
@@ -27,7 +23,7 @@
     "open_in_tab": true
   },
   "action": {
-    "default_title": "公文自動填入：我的設定",
+    "default_title": "花蓮縣公文自動填入小幫手：我的設定",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png"
@@ -41,8 +37,7 @@
   "content_scripts": [
     {
       "matches": [
-        "https://www.llps.hlc.edu.tw/modules/tadnews/post.php*",
-        "https://www.flps.hlc.edu.tw/modules/tadnews/post.php*"
+        "https://*.hlc.edu.tw/modules/tadnews/post.php*"
       ],
       "js": [
         "vendor/pdf.min.js",
@@ -56,8 +51,7 @@
     },
     {
       "matches": [
-        "https://www.llps.hlc.edu.tw/modules/tadnews/post.php*",
-        "https://www.flps.hlc.edu.tw/modules/tadnews/post.php*"
+        "https://*.hlc.edu.tw/modules/tadnews/post.php*"
       ],
       "js": [
         "bridge-main.js"
@@ -67,8 +61,7 @@
     },
     {
       "matches": [
-        "https://www.llps.hlc.edu.tw/modules/tadnews/*",
-        "https://www.flps.hlc.edu.tw/modules/tadnews/*"
+        "https://*.hlc.edu.tw/modules/tadnews/*"
       ],
       "js": [
         "school-news-fab.js"
@@ -83,8 +76,7 @@
         "edition.js",
         "diag.js",
         "sign-templates.js",
-        "flps-review.js",
-        "flps-intake.js",
+        "sensitive-review.js",
         "odis.js"
       ],
       "all_frames": true,
@@ -98,9 +90,8 @@
         "edition.js",
         "diag.js",
         "sign-templates.js",
-        "flps-review.js",
+        "sensitive-review.js",
         "local-ai.js",
-        "flps-intake.js",
         "edms.js"
       ],
       "run_at": "document_idle"

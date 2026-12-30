@@ -403,7 +403,7 @@ async function saveCopies(meta, files, nameOpts = {}) {
 }
 
 async function handleHandoff(msg) {
-  if (msg.aiReview && (!(await allowFlps()) || msg.action !== 'save')) return {ok:false};
+  if (msg.aiReview) return { ok: false };
   const { action, meta = {}, files = [] } = msg;
   if (!files.length) throw new Error('沒有收到檔案');
   const cfg = await chrome.storage.local.get(['createUrl', 'saveCopy', 'gwConfig', 'officeChecked']);
@@ -452,12 +452,12 @@ async function handleTake() {
   return { ok: true, files: rec.files, meta: rec.meta };
 }
 
-// 花蓮林榮封閉測試版已移除 chrome.debugger 權限，全部採純 DOM 填表＋人工最後點擊確認。
+// 花蓮縣公版已移除 chrome.debugger 權限，全部採純 DOM 填表＋人工最後點擊確認。
 async function trustedClick() {
   return {
     ok: false,
     manualClickRequired: true,
-    error: '花蓮林榮封閉測試版已移除 debugger 權限，請由人工親自點擊「確定」',
+    error: '花蓮縣公版已移除 debugger 權限，請由人工親自點擊「確定」',
   };
 }
 
@@ -786,42 +786,8 @@ async function openHlcDraft() {
   return { ok: true, url };
 }
 
-// Only the selected ODIS main PDF. Never infer the body from an attachment.
-async function allowFlps() {
-  try { return (await chrome.storage.local.get('gwConfig')).gwConfig?.uiButtons?.flpsAI === true; }
-  catch { return false; }
-}
-async function readFlpsMain(msg, sender) {
-  if (!(await allowFlps())) return {ok:false};
-  if (!sender.url || new URL(sender.url).origin !== 'https://odis.hl.gov.tw') return { ok: false };
-  const f = msg.file, P = self.GongwenParser;
-  if (!P || !self.pdfjsLib || !f || !(P.isMainDocName(f.name) && /\.pdf$/i.test(f.name)) || typeof f.b64 !== 'string' || f.b64.length > 16777216) return { ok: false };
-  const data = b64ToBytes(f.b64);
-  if (String.fromCharCode(...data.slice(0, 5)) !== '%PDF-') return { ok: false };
-  const pdf = await P.readPdf(self.pdfjsLib, data, { maxPages: 30 });
-  if (pdf.numPages > 30 || !pdf.pages.length || pdf.pages.some((p) => !p.items.length)) return { ok: false };
-  const raw = P.pdfPlainText(pdf).normalize('NFKC').replace(/[\s\u200b-\u200f\ufeff]/g, '');
-  if (/限閱|密件|機密|(?:密等(?:及解密條件或保密期限)?|保密期限|密別)[:：]*(?:密(?!等)|極機密|絕對機密|機密)/.test(raw)) return { ok: false, blocked: true };
-  const text = P.buildLines(pdf).map((l) => l.text).join('\n').trim();
-  return text ? { ok: true, text } : { ok: false };
-}
-
-async function flpsReview(msg, sender) {
-  if (!(await allowFlps())) return {ok:false};
-  const allowed = ['fund', 'reply', 'meeting', 'announce', 'inform', 'deadline', 'apply', 'settle', 'attachment', 'approval'];
-  if (sender.id !== chrome.runtime.id || !sender.tab || !['https://odis.hl.gov.tw', 'https://edms.hl.gov.tw'].includes(new URL(sender.url).origin)
-      || !Array.isArray(msg.tags) || !msg.tags.length || msg.tags.length > 10 || !msg.tags.every((t) => allowed.includes(t))) return { ok: false };
-  try {
-    const r = await chrome.runtime.sendNativeMessage('tw.edu.hualien.flps_advice', { v: 1, tags: msg.tags });
-    if (r?.ok === true && (r.pick === 'hold' || msg.tags.includes(r.pick))) return { ok: true, pick: r.pick };
-  } catch (e) { /* offline fallback */ }
-  return { ok: false };
-}
-
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-  const job = msg?.type === 'FLPS_REVIEW' ? flpsReview(msg, sender)
-    : msg && msg.type === 'GW_FLPS_READ_MAIN' ? readFlpsMain(msg, sender)
-      : msg && msg.type === 'GW_OPEN_OPTIONS' ? openOptions(msg.fix)
+  const job = msg && msg.type === 'GW_OPEN_OPTIONS' ? openOptions(msg.fix)
     : msg && msg.type === 'GW_HANDOFF' ? handleHandoff(msg)
     : msg && msg.type === 'GW_OPEN_HLC_DRAFT' ? openHlcDraft()
     : msg && msg.type === 'GW_TAKE' ? handleTake()
