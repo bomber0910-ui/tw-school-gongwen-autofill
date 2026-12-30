@@ -267,7 +267,7 @@ assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up
 assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
 
 // 19. 回歸測試（v0.5.4 整合豐裡 AI 與安全強化：flpsAI 預設關閉、allowFlps 背景雙重鎖、匯出隔離、即時銷毀 session）
-assert.strictEqual(manifest.version, '0.5.7', 'manifest.json version must be 0.5.7');
+assert.strictEqual(manifest.version, '0.5.8', 'manifest.json version must be 0.5.8');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-review.js')), 'missing flps-review.js');
 assert.ok(fs.existsSync(path.join(EXT, 'flps-intake.js')), 'missing flps-intake.js');
 require(path.join(EXT, 'flps-review.js'));
@@ -332,6 +332,9 @@ Promise.all([
   assert.ok(guideHtml.includes(`hualien-Od-helper-v${manifest.version}.zip`), `tutorial guide zip reference must match v${manifest.version}`);
   assert.ok(!/並自動按下「確定」/.test(edmsMainCode), 'edms-main.js must NOT contain stale auto-click OK message');
   assert.ok(/諒\\s\*達/.test(hlcNewsCode) && /計\\s\*達/.test(hlcNewsCode) && /發\\s\*文/.test(hlcNewsCode), 'hlc-news.js RE_REF must align with parser.js');
+  // 25. 回歸測試（v0.5.8 花蓮三段式便簽主旨／說明／擬辦相容，且不誤刪他段）
+  assert.ok(/function findSignContentTarget\(editable\)/.test(edmsMainCode), 'edms-main.js must support Hualien 3-section memo target lookup');
+  assert.ok(/if \(target\.unified\)/.test(edmsMainCode), 'edms-main.js must only clear sibling paragraphs in unified memo mode');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);

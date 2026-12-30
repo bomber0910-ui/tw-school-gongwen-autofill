@@ -753,16 +753,46 @@
     throw Object.assign(new Error('已取消：便簽原本的內容沒有改動，也沒有送出' + (steps.includes('決行層級') ? `（${steps.includes('檔號') ? '檔號和' : ''}決行層級已經換成範本的設定，請核對）` : '')), { gwCancelled: true });
   }
 
-  // 4. 內容：便簽的「不分段有項次」段落
+  // 4. 內容：先找桃園便簽的「不分段有項次」，找不到再對接花蓮三段式便簽（主旨／說明／擬辦）
+  function findSignContentTarget(editable) {
+    if (!editable) return null;
+    const unified = editable.findOne('[id="不分段有項次"]');
+    if (unified) return { el: unified, unified: true };
+    for (const sel of ['[id="擬辦"]', '[id*="擬辦"]', 'ol#擬辦 li', 'ol#擬辦']) {
+      const hit = editable.findOne(sel);
+      if (hit) return { el: hit, unified: false };
+    }
+    const raw = editable.$;
+    if (raw && raw.querySelectorAll) {
+      const byBullet = [...raw.querySelectorAll('li[data-bullet], p, div')].find((n) => {
+        const b = n.getAttribute && n.getAttribute('data-bullet');
+        const t = (n.textContent || '').replace(/\s+/g, '');
+        return (b && /擬辦/.test(b)) || /^擬辦[：:]/.test(t);
+      });
+      if (byBullet) {
+        const ckEl = window.CKEDITOR && window.CKEDITOR.dom && window.CKEDITOR.dom.element
+          ? new window.CKEDITOR.dom.element(byBullet) : null;
+        if (ckEl) return { el: ckEl, unified: false };
+      }
+    }
+    for (const sel of ['[id="主旨"]', '[id*="主旨"]', 'ol#主旨 li', 'ol#主旨']) {
+      const hit = editable.findOne(sel);
+      if (hit) return { el: hit, unified: false };
+    }
+    return null;
+  }
   async function setContent(text) {
     const e = window.CKEDITOR && window.CKEDITOR.instances && window.CKEDITOR.instances.editor1;
     if (!e) throw new Error('找不到便簽編輯器');
-    const el = e.editable().findOne('[id="不分段有項次"]');
-    if (!el) throw new Error('便簽沒有內容欄位');
+    const target = findSignContentTarget(e.editable());
+    if (!target || !target.el) throw new Error('便簽沒有內容欄位');
+    const el = target.el;
     e.focus();
     e.fire('saveSnapshot');
-    // 換掉整份內容：換行多出來的段落也要清掉，不然會和範本混在一起
-    for (const p of signParas()) if (p.id !== '不分段有項次' && squash(p.textContent)) p.remove();
+    // 僅桃園單一「不分段有項次」模式清掉多餘段落；花蓮三段式便簽保留主旨／說明／擬辦結構
+    if (target.unified) {
+      for (const p of signParas()) if (p.id !== '不分段有項次' && squash(p.textContent)) p.remove();
+    }
     if (text.includes('\n')) {
       el.setHtml(contentHtml(text));
     } else {
