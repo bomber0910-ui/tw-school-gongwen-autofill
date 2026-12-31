@@ -172,9 +172,26 @@ function createEditorEnv(innerHtml) {
     <p id="擬辦">擬辦：</p>
   `);
   await envMulti.win.__gwSetContent('一、公告周知。\n二、陳閱後存查。');
-  assert.ok(envMulti.doc.getElementById('擬辦').innerHTML.startsWith('擬辦：'), '情境7b：多行 HTML 寫入花蓮三段式便簽必須保留「擬辦：」前綴');
+  const multiHtml = envMulti.doc.getElementById('擬辦').innerHTML;
+  assert.ok(multiHtml.startsWith('擬辦：'), '情境7b：多行 HTML 寫入花蓮三段式便簽必須保留「擬辦：」前綴');
+  assert.ok(multiHtml.includes('data-bullet="一、"') && multiHtml.includes('data-bullet="二、"'), '情境7b：中文項次應轉為公文系統原生 ol/li');
+  assert.ok(!multiHtml.includes('一、公告周知'), '情境7b：中文項次不可重複出現「一、一、」');
   envSingle.win.close();
   envMulti.win.close();
+
+  // 情境 7c：未加編號的純多行文字（例：同仁回報之「職已完成線上表單填報。\n陳閱後文存。」）→ 自動轉為「一、二、」項次
+  const envPlainMulti = createEditorEnv(`
+    <p id="主旨">主旨：既有來文主旨</p>
+    <p id="擬辦">擬辦：</p>
+  `);
+  await envPlainMulti.win.__gwSetContent('職已完成線上表單填報。\r\n陳閱後文存。\n第三行測試。');
+  const pmHtml = envPlainMulti.doc.getElementById('擬辦').innerHTML;
+  assert.ok(pmHtml.startsWith('擬辦：<ol class="rootlist"'), '情境7c：純多行應保留「擬辦：」並建立原生 ol.rootlist');
+  const pmLis = [...envPlainMulti.doc.querySelectorAll('#擬辦 li.item-1')];
+  assert.strictEqual(pmLis.length, 3, '情境7c：3 行純文字應轉成 3 個項次');
+  assert.deepStrictEqual(pmLis.map((n) => n.getAttribute('data-bullet')), ['一、', '二、', '三、'], '情境7c：項次符號應為 一、二、三、');
+  assert.deepStrictEqual(pmLis.map((n) => n.textContent), ['職已完成線上表單填報。', '陳閱後文存。', '第三行測試。'], '情境7c：項次內容不可遺失或錯位');
+  envPlainMulti.win.close();
 
   // 情境 8：校長「線上簽核決行」浮動視窗（fillDecisionOpinion）— 空白填入、已有意見先問、框紅確定不自動點、零讀取 PIN
   {

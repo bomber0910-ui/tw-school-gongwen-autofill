@@ -267,7 +267,7 @@ assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up
 assert.ok(!/戰情室|戰情|系統管理員|管理員|承辦|豐裡|林榮|校務站/.test(guideHtml), 'tutorial guide must NOT contain forbidden or single-school terms');
 
 // 19. 回歸測試（v0.5.13 花蓮縣公版收斂：移除豐裡專屬選項與單校網址、保留 sensitive-review.js 常駐安全防護）
-assert.strictEqual(manifest.version, '0.5.18', 'manifest.json version must be 0.5.18');
+assert.strictEqual(manifest.version, '0.5.19', 'manifest.json version must be 0.5.19');
 assert.ok(fs.existsSync(path.join(EXT, 'sensitive-review.js')), 'missing sensitive-review.js');
 assert.ok(!fs.existsSync(path.join(EXT, 'flps-review.js')), 'flps-review.js must be renamed to sensitive-review.js');
 assert.ok(!fs.existsSync(path.join(EXT, 'flps-intake.js')), 'flps-intake.js must be removed from public county edition');

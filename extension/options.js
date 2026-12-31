@@ -418,7 +418,7 @@
           ]),
         ]),
         el('div', { class: 'grid-lv' }, [field('按鈕名稱', label), field('決行層級', level)]),
-        field('填入內容', text, '寫進便簽「擬辦」的字，可以分行'),
+        field('填入內容', text, '寫進便簽「擬辦」的字；分 2 行以上會自動排成「一、二、」項次'),
         el('div', { class: 'var-chips' }, [
           el('span', { text: '點一下插入自動帶入：' }),
           el('button', { type: 'button', class: 'var-chip', text: '＋{活動}', onclick: () => insertVar('{活動}') }),

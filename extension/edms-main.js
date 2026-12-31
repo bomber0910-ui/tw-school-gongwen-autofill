@@ -708,18 +708,32 @@
    * 範本裡用「1.」「2.」開頭的行當項次，其他行照原樣（用 <br> 換行）。
    */
   const CN_ORD = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五'];
+  const CN_ITEM_RE = /^\s*(?:十五|十四|十三|十二|十一|[一二三四五六七八九十])\s*[、.．]\s*(.*)$/;
   function contentHtml(text) {
     const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    const lines = text.split('\n');
+    const lines = String(text || '').split(/\r?\n/);
     const head = [];
     const items = [];
     for (const line of lines) {
-      const m = line.match(/^\s*\d+\s*[.．、]\s*(.*)$/);
+      const m = line.match(/^\s*\d+\s*[.．、]\s*(.*)$/) || line.match(CN_ITEM_RE);
       if (m) items.push(esc(m[1]));
       else if (items.length) items[items.length - 1] += '<br>' + esc(line); // 項次後面的續行
       else head.push(esc(line));
     }
-    if (!items.length) return head.join('<br>');
+    if (!items.length) {
+      // 未加編號但有 2 行以上非空內容 → 自動轉成公文系統原生「一、二、」項次結構
+      const nonEmptyHead = head.filter((l) => l.trim() !== '');
+      if (nonEmptyHead.length >= 2) {
+        const leading = [];
+        const rest = nonEmptyHead.slice();
+        if (/^\s*(?:擬辦|擬)[：:]\s*$/.test(rest[0])) leading.push(rest.shift());
+        if (rest.length >= 2) {
+          const lis = rest.map((t, i) => `<li class="item-1" data-bullet="${CN_ORD[i] || String(i + 1)}、" data-ordinal="${i + 1}">${t.trim()}</li>`).join('');
+          return leading.join('<br>') + `<ol class="rootlist" contenteditable="true" item-level="1" unselectable="off">${lis}</ol>`;
+        }
+      }
+      return head.join('<br>');
+    }
     const lis = items.map((t, i) => `<li class="item-1" data-bullet="${CN_ORD[i] || String(i + 1)}、" data-ordinal="${i + 1}">${t}</li>`).join('');
     return head.join('<br>') + `<ol class="rootlist" contenteditable="true" item-level="1" unselectable="off">${lis}</ol>`;
   }
