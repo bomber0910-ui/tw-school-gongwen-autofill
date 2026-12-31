@@ -712,10 +712,14 @@
   function contentHtml(text) {
     const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const lines = String(text || '').split(/\r?\n/);
+    // 去掉頭尾純空白行，避免結尾換行產生多餘 <br>
+    while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
+    while (lines.length && lines[0].trim() === '') lines.shift();
     const head = [];
     const items = [];
     for (const line of lines) {
-      const m = line.match(/^\s*\d+\s*[.．、]\s*(.*)$/) || line.match(CN_ITEM_RE);
+      // 僅認 1–2 位數項次（1.～99.），避免多行文字的民國年「115.12.31」被誤吃成項次
+      const m = line.match(/^\s*\d{1,2}\s*[.．、]\s*(.*)$/) || line.match(CN_ITEM_RE);
       if (m) items.push(esc(m[1]));
       else if (items.length) items[items.length - 1] += '<br>' + esc(line); // 項次後面的續行
       else head.push(esc(line));
@@ -731,6 +735,7 @@
           const lis = rest.map((t, i) => `<li class="item-1" data-bullet="${CN_ORD[i] || String(i + 1)}、" data-ordinal="${i + 1}">${t.trim()}</li>`).join('');
           return leading.join('<br>') + `<ol class="rootlist" contenteditable="true" item-level="1" unselectable="off">${lis}</ol>`;
         }
+        if (leading.length && rest.length === 1) return leading[0] + rest[0].trim();
       }
       return head.join('<br>');
     }
@@ -869,7 +874,7 @@
     }
     // 花蓮三段式便簽若原本是「<p>擬辦：</p>」內聯標籤（無 data-bullet），寫入時保留「擬辦：」前綴以免洗掉標題
     const origNi = (!target.unified && el.getText) ? String(el.getText()) : '';
-    const keepNiLabel = !target.unified && /^\s*擬\s*辦\s*[：:]/.test(origNi) && !/^\s*擬\s*辦\s*[：:]/.test(String(text || ''));
+    const keepNiLabel = !target.unified && /^\s*擬\s*辦\s*[：:]/.test(origNi) && !/^\s*(?:擬\s*辦|擬)\s*[：:]/.test(String(text || ''));
     if (text.includes('\n')) {
       const html = contentHtml(text);
       el.setHtml(keepNiLabel ? `擬辦：${html}` : html);

@@ -193,6 +193,25 @@ function createEditorEnv(innerHtml) {
   assert.deepStrictEqual(pmLis.map((n) => n.textContent), ['職已完成線上表單填報。', '陳閱後文存。', '第三行測試。'], '情境7c：項次內容不可遺失或錯位');
   envPlainMulti.win.close();
 
+  // 情境 7d：阿凱式紅隊反例（擬：前綴不重複、尾端空行不生多餘 <br>、多行民國年 115. 不被誤當項次）
+  {
+    const envNiShort = createEditorEnv('<p id="主旨">主旨：測試</p><p id="擬辦">擬辦：</p>');
+    await envNiShort.win.__gwSetContent('擬：\n第一點。\n第二點。');
+    const niShortHtml = envNiShort.doc.getElementById('擬辦').innerHTML;
+    assert.ok(niShortHtml.startsWith('擬：<ol class="rootlist"'), '情境7d-1：「擬：」前綴不可重複成「擬辦：擬：」');
+    envNiShort.win.close();
+
+    const envTrail = createEditorEnv('<p id="主旨">主旨：測試</p><p id="擬辦">擬辦：</p>');
+    await envTrail.win.__gwSetContent('一、公告周知。\n二、陳閱後存查。\n');
+    assert.ok(!envTrail.doc.getElementById('擬辦').innerHTML.includes('<br>'), '情境7d-2：尾端空行不可在項次內產生多餘 <br>');
+    envTrail.win.close();
+
+    const envYear = createEditorEnv('<p id="主旨">主旨：測試</p><p id="擬辦">擬辦：</p>');
+    await envYear.win.__gwSetContent('115.12.31 前完成填報。\n陳閱後存查。');
+    assert.ok(envYear.doc.getElementById('擬辦').innerHTML.includes('115.12.31 前完成填報。'), '情境7d-3：多行民國年「115.」不可被誤吃成項次編號');
+    envYear.win.close();
+  }
+
   // 情境 8：校長「線上簽核決行」浮動視窗（fillDecisionOpinion）— 空白填入、已有意見先問、框紅確定不自動點、零讀取 PIN
   {
     const env = createEditorEnv('<p id="擬辦">擬辦：處室已擬。</p>');
