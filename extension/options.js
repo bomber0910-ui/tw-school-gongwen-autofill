@@ -459,7 +459,7 @@
     const hCo = $('#h-rv-co');
     if (hCo) {
       hCo.textContent = '';
-      hCo.append(isPrincipal ? '決行意見 ' : '會辦意見 ', el('small', { text: isPrincipal ? '打開「線上簽核決行」視窗時填入的批示意見' : '別的處室承辦，會辦到您這裡時用' }));
+      hCo.append(isPrincipal ? '決行意見 ' : '會辦意見 ', el('small', { text: isPrincipal ? '打開「線上簽核決行」視窗時填入的批示意見' : '別的處室夥伴，會辦到您這裡時用' }));
     }
     if ($('#rv-add-co')) $('#rv-add-co').textContent = isPrincipal ? '＋ 新增決行意見' : '＋ 新增會辦意見';
     if ($('#rv-check-wrap')) $('#rv-check-wrap').hidden = isPrincipal;
@@ -1176,7 +1176,9 @@
           window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
         } else if (res.status === 'throttled') {
           if (guide) {
-            $('#upd-guide-text').innerHTML = `⏳ <b>Chrome 正在檢查更新冷卻中（目前 v${curVer}）</b>：想立刻強制更新，請點右側按鈕開啟 <code>chrome://extensions</code> → 右上角打開「開發人員模式」→ 點左上角「更新」（更新完可再關掉）；或重開 Chrome 也會自動更新。`;
+            const gt = $('#upd-guide-text');
+            gt.textContent = '';
+            gt.append('⏳ ', el('b', { text: `Chrome 正在檢查更新冷卻中（目前 v${curVer}）` }), '：想立刻強制更新，請點右側按鈕開啟 ', el('code', { text: 'chrome://extensions' }), ' → 右上角打開「開發人員模式」→ 點左上角「更新」（更新完可再關掉）；或重開 Chrome 也會自動更新。');
             guide.hidden = false;
             window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
           }

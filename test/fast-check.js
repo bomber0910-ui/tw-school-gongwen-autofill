@@ -16,6 +16,7 @@ const START = Date.now();
 const TESTS = [
   'test/akai-redteam.js',
   'test/edms-memo-sim.js',
+  'test/archive-outgoing-sim.js',
   'test/hualien-checks.js',
   'test/edms-fileno.js',
   'test/unit.js',

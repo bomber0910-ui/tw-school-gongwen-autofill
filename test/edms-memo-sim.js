@@ -173,8 +173,127 @@ function createEditorEnv(innerHtml) {
   `);
   await envMulti.win.__gwSetContent('一、公告周知。\n二、陳閱後存查。');
   assert.ok(envMulti.doc.getElementById('擬辦').innerHTML.startsWith('擬辦：'), '情境7b：多行 HTML 寫入花蓮三段式便簽必須保留「擬辦：」前綴');
+  envSingle.win.close();
+  envMulti.win.close();
 
-  console.log('EDMS_MEMO_SIM_PASSED (7/7 behavioral scenarios)');
+  // 情境 8：校長「線上簽核決行」浮動視窗（fillDecisionOpinion）— 空白填入、已有意見先問、框紅確定不自動點、零讀取 PIN
+  {
+    const env = createEditorEnv('<p id="擬辦">擬辦：處室已擬。</p>');
+    const iframe = env.doc.createElement('iframe');
+    iframe.id = 'dlg-decision';
+    iframe.style.display = 'block';
+    const rect = () => [{ width: 300, height: 40, top: 10, left: 10, right: 310, bottom: 50 }];
+    iframe.getClientRects = rect;
+    env.doc.body.appendChild(iframe);
+    const fWin = iframe.contentWindow;
+    const fDoc = fWin.document;
+    fDoc.body.innerHTML = `
+      <input id="rcbcEVN_NAME_Input" value="決行">
+      <input id="rtbcPIN_CODE" type="password">
+      <textarea id="rtbcOPINION"></textarea>
+      <button id="RadButtonOK" type="button">確定</button>
+    `;
+    const flow = fDoc.getElementById('rcbcEVN_NAME_Input');
+    flow.getClientRects = rect;
+    const op = fDoc.getElementById('rtbcOPINION');
+    op.getClientRects = rect;
+    const okBtn = fDoc.getElementById('RadButtonOK');
+    okBtn.getClientRects = rect;
+    let pinReads = 0;
+    let okClicks = 0;
+    Object.defineProperty(fDoc.getElementById('rtbcPIN_CODE'), 'value', { get() { pinReads += 1; return '123456'; } });
+    okBtn.addEventListener('click', () => { okClicks += 1; });
+
+    await env.win.__gwFillDecisionOpinion('如擬');
+    assert.strictEqual(op.value, '如擬', '情境8a：空白意見應填入「如擬」');
+    assert.strictEqual(okClicks, 0, '情境8a：絕不可自動點擊確定');
+    assert.strictEqual(pinReads, 0, '情境8a：絕不可讀取 rtbcPIN_CODE.value');
+    assert.ok(fDoc.getElementById('gw-ok-pulse-style'), '情境8a：必須加上框紅提示樣式');
+
+    // 已有意見 → 取消保護原文
+    env.resetConfirms();
+    env.setConfirmAnswer(false);
+    let cancelled = null;
+    try { await env.win.__gwFillDecisionOpinion('准予辦理'); } catch (e) { cancelled = e; }
+    assert.strictEqual(env.getConfirmCalls(), 1, '情境8b：已有意見時必須跳 confirm');
+    assert.ok(cancelled && cancelled.gwCancelled === true, '情境8b：按取消必須拋出 gwCancelled');
+    assert.strictEqual(op.value, '如擬', '情境8b：按取消必須保留原意見');
+
+    // 已有意見 → 按確定才替換
+    env.resetConfirms();
+    env.setConfirmAnswer(true);
+    await env.win.__gwFillDecisionOpinion('准予辦理');
+    assert.strictEqual(op.value, '准予辦理', '情境8c：按確定後應替換意見');
+    assert.strictEqual(pinReads, 0, '情境8c：全程不可讀取 PIN');
+    assert.strictEqual(okClicks, 0, '情境8c：全程不可自動點擊確定');
+    env.win.close();
+  }
+
+  // 情境 9：範本文字本身已含「擬辦：」前綴時，不可變成「擬辦：擬辦：」
+  {
+    const env = createEditorEnv('<p id="主旨">主旨：測試</p><p id="擬辦">擬辦：</p>');
+    await env.win.__gwSetContent('擬辦：陳閱後存查。');
+    assert.strictEqual(env.doc.getElementById('擬辦').textContent, '擬辦：陳閱後存查。', '情境9：範本已含前綴時不可重複加上「擬辦：」');
+    env.win.close();
+  }
+
+  // 情境 10：data-bullet 無內聯標籤變體 → 寫入後不硬塞多餘前綴
+  {
+    const env = createEditorEnv('<p id="主旨" data-bullet="主旨：">測試</p><p id="擬辦" data-bullet="擬辦："></p>');
+    await env.win.__gwSetContent('陳閱後存查。');
+    assert.strictEqual(env.doc.getElementById('擬辦').textContent, '陳閱後存查。', '情境10：data-bullet 空白欄寫入後應為純內容');
+    env.win.close();
+  }
+
+  // 情境 11：全形冒號與夾空白之「擬辦」判空邊界
+  {
+    const envEmpty = createEditorEnv('<p id="擬辦">擬　辦 ： 　</p>');
+    assert.strictEqual(envEmpty.win.__gwSignText(), '', '情境11a：僅有全形空白與冒號之「擬辦」必須判為空白');
+    assert.strictEqual(envEmpty.win.__gwConfirmOverwrite({ label: '擬存參', text: '擬存參' }, '', ['便簽']), '', '情境11a：空白不跳確認');
+    assert.strictEqual(envEmpty.getConfirmCalls(), 0, '情境11a：confirm 次數應為 0');
+    envEmpty.win.close();
+
+    const envFilled = createEditorEnv('<p id="擬辦">擬　辦 ： 已 寫 內 容</p>');
+    assert.strictEqual(envFilled.win.__gwSignText(), '已寫內容', '情境11b：全形標籤去除後須讀出已寫內容');
+    envFilled.setConfirmAnswer(false);
+    let err = null;
+    try { envFilled.win.__gwConfirmOverwrite({ label: '擬存參', text: '擬存參' }, '', ['便簽']); } catch (e) { err = e; }
+    assert.strictEqual(envFilled.getConfirmCalls(), 1, '情境11b：已寫內容必跳確認');
+    assert.ok(err && err.gwCancelled === true, '情境11b：取消須保護原稿');
+    envFilled.win.close();
+  }
+
+  // 情境 12：GW_ARCHIVE 跨源訊息忽略與同源訊息不崩潰
+  {
+    const env = createEditorEnv('<p id="擬辦">擬辦：</p>');
+    const got = [];
+    env.win.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'GW_ARCHIVE_DONE') got.push(e.data);
+    });
+    // 跨源偽造訊息：必須被忽略，不可產生任何 GW_ARCHIVE_DONE 回覆
+    env.win.dispatchEvent(new env.win.MessageEvent('message', {
+      source: env.win,
+      origin: 'https://evil.example.com',
+      data: { type: 'GW_ARCHIVE', docNo: '1150000101', expected: '發文歸檔' },
+    }));
+    await new Promise((r) => setTimeout(r, 80));
+    assert.strictEqual(got.length, 0, '情境12a：跨源 GW_ARCHIVE 必須被忽略');
+    // 同源 GW_ARCHIVE_PROBE 必須正常回應 GW_SIGN_READY
+    let readyCount = 0;
+    env.win.addEventListener('message', (e) => {
+      if (e.data && e.data.type === 'GW_SIGN_READY') readyCount += 1;
+    });
+    env.win.dispatchEvent(new env.win.MessageEvent('message', {
+      source: env.win,
+      origin: env.win.location.origin,
+      data: { type: 'GW_ARCHIVE_PROBE' },
+    }));
+    await new Promise((r) => setTimeout(r, 50));
+    assert.strictEqual(readyCount, 1, '情境12b：同源 GW_ARCHIVE_PROBE 必須回應 GW_SIGN_READY');
+    env.win.close();
+  }
+
+  console.log('EDMS_MEMO_SIM_PASSED (12/12 behavioral scenarios)');
   process.exit(0);
 })().catch((err) => {
   console.error('EDMS_MEMO_SIM_FAILED:', err);

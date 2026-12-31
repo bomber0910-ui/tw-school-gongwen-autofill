@@ -2,7 +2,7 @@
  * 公文整合資訊系統（odis.hl.gov.tw）：在公文清單與「電子檔」視窗加上
  *   📤 送校網：取得本文＋附件 → 自動開校網「新增公告」並帶入面板（同時可存一份到下載資料夾）
  *   📥 存檔：只把本文＋附件存到「下載／公文／年月／文號_主旨／」
- * 只做「讀取」：用的是公文系統本來的檢視頁與下載網址，不按簽收、歸檔、送出等任何會改變公文狀態的按鈕。
+ * 歸檔另依決行清單的結案方式啟動，發文僅限單件，最終簽章需人工確認。
  */
 (function () {
   'use strict';
@@ -706,7 +706,7 @@
         <span class="gw-og-chip">📤 送校網（免下載發公告）</span>
         <span class="gw-og-chip">📥 存檔（自動分類進下載）</span>
         <span class="gw-og-chip">✍ 簽辦（一鍵填便簽）</span>
-        <span class="gw-og-chip">🗄 歸檔（決行存查一鍵送出）</span>
+        <span class="gw-og-chip">🗄 歸檔（存查／單件發文）</span>
       </span>
       （想暫時收起每列按鈕可點「🙈 隱藏」）</div>
       <div class="gw-og-act">
@@ -1260,9 +1260,7 @@
     const out = [];
     for (const tr of doc.querySelectorAll('tr')) {
       const send = tr.querySelector(SEL_GDMS_MSG);
-      const ci = colIndex(tr, /^結案方式$/);
-      const how = ci >= 0 && tr.cells[ci] ? tr.cells[ci].textContent.trim() : '';
-      if (!send || how !== '存查') continue;
+      if (!send || archiveKind(tr) !== '存查歸檔') continue;
       const meta = rowMeta(tr);
       if (!meta.docNo) continue;
       const note = readSupervisorNote(tr);
@@ -1297,7 +1295,7 @@
     st.ts = now;
     await chrome.storage.local.set({
       [BATCH_KEY]: st,
-      pendingArchive: { docNo: item.docNo, subject: item.subject || '', ts: now },
+      pendingArchive: { kind: '存查歸檔', docNo: item.docNo, subject: item.subject || '', ts: now },
     });
     const b = item.tr && item.tr.querySelector('.gw-btn.archive');
     if (b) { b.disabled = true; b.textContent = '🗄 歸檔中…'; }
@@ -1993,9 +1991,8 @@
     wrap.insertBefore(b, wrap.querySelector('.gw-msg'));
   }
 
-  // ---------- 決行公文：🗄 歸檔（存查公文一鍵送檔管人員） ----------
-  // 流程（公文系統自己的步驟，擴充功能只是代按）：
-  //   傳送至下一關 → 「送下一關(存查歸檔)」確認窗按確定 → 公文製作（決行模式）→ 傳送歸檔 → 線上簽核傳送按確定
+  // ---------- 決行公文：存查歸檔與單件發文歸檔 ----------
+  // ODIS 處理送下一關的前置提示。EDMS 的正式送出與憑證簽章由本人確認。
   const ARCHIVE_MAX_AGE = 3 * 60 * 1000;
   const isCommitList = () => /USER_LIST_WORK_Commit/i.test(location.pathname);
   function colIndex(tr, re) {
@@ -2005,52 +2002,83 @@
     const head = [...table.querySelectorAll('tr')].find((r) => r.closest('table') === table && [...r.cells].some((c) => c.closest('table') === table && re.test(c.textContent.trim())));
     return head ? [...head.cells].findIndex((c) => re.test(c.textContent.trim())) : -1;
   }
-  function addArchiveButton(doc, wrap, tr) {
-    if (wrap.querySelector('.gw-btn.archive')) return;
-    const send = tr.querySelector(SEL_GDMS_MSG);
+  function archiveKind(tr) {
     const ci = colIndex(tr, /^結案方式$/);
-    const how = ci >= 0 && tr.cells[ci] ? tr.cells[ci].textContent.trim() : '';
-    if (!send || how !== '存查') return; // 只處理「存查」；發文等其他結案方式照原本流程
+    const how = ci < 0 || !tr.cells[ci] ? '' : cleanCellText(tr.cells[ci]).replace(/\s/g, '');
+    return /^(發文|發文歸檔)$/.test(how) ? '發文歸檔' : how === '存查' ? '存查歸檔' : '';
+  }
+  function addArchiveButton(doc, wrap, tr) {
+    const kind = archiveKind(tr);
+    const out = kind === '發文歸檔';
+    const btns = tr.querySelectorAll(SEL_GDMS_MSG);
+    const send = btns.length === 1 ? btns[0] : null;
+    const old = wrap.querySelector('.gw-btn.archive');
+    if (old && old.dataset.kind === kind && old._source === send) return;
+    if (old) old.remove();
+    if (!send || !kind) return;
     const b = doc.createElement('button');
     b.type = 'button';
     b.className = 'gw-btn archive';
-    b.textContent = '🗄 歸檔';
-    b.title = '存查歸檔：自動走「傳送至下一關 → 傳送歸檔 → 檔管人員」並用已記住的憑證 PIN 確定';
+    b.dataset.kind = kind;
+    b._source = send;
+    const label = out ? '🗄 發文歸檔' : '🗄 歸檔';
+    b.textContent = label;
+    b.title = out ? '單件發文歸檔，核對受文者、方式及附件後親自簽章' : '存查歸檔，核對檔管人員後親自簽章';
     b.addEventListener('click', async (e) => {
       e.preventDefault();
       e.stopPropagation();
-      if (b.disabled) return;
+      if (!e.isTrusted || b.disabled) return;
       const docNo = rowMeta(tr).docNo;
       const msg = wrap.querySelector('.gw-msg');
-      // 使用者要求一鍵到底（2026-11-06）：按一下就執行，不再要求按第二次確認
+      const same = () => tr.isConnected && send.isConnected && tr.contains(send) && !send.disabled
+        && archiveKind(tr) === kind && rowMeta(tr).docNo === docNo && /^\d{10}$/.test(docNo);
+      const reset = (text) => { b.disabled = false; b.textContent = label; if (msg) msg.textContent = text; };
+      if (!same()) return reset('文號或結案方式不明，請重新整理清單。');
       b.disabled = true;
-      b.textContent = '🗄 歸檔中…';
+      b.textContent = '🗄 核對中…';
       try {
-        const meta = rowMeta(tr);
-        await chrome.storage.local.set({ pendingArchive: { docNo, subject: (meta && meta.subject) || '', ts: Date.now() } });
+        const st = await chrome.storage.local.get([BATCH_KEY, 'pendingArchive']);
+        if (st[BATCH_KEY] && st[BATCH_KEY].active) return reset('批次進行中，請結束後再辦理單件。');
+        const pending = st.pendingArchive;
+        if (pending && Date.now() - pending.ts < ARCHIVE_MAX_AGE && pending.docNo !== docNo) {
+          return reset('前一件尚未開啟，請先核對前一件。');
+        }
+        if (!same()) return reset('清單已變動，請重新核對。');
+        const ts = Date.now();
+        await chrome.storage.local.set({ pendingArchive: { docNo, kind, ts } });
+        if (!same()) {
+          const cur = (await chrome.storage.local.get('pendingArchive')).pendingArchive;
+          if (cur && cur.docNo === docNo && cur.ts === ts) await chrome.storage.local.remove('pendingArchive');
+          return reset('清單已變動，請重新核對。');
+        }
+        if (msg) msg.textContent = `${kind} · 請到文書編輯核對後親自確認。`;
+        send.click();
+        setTimeout(() => { if (b.isConnected) { b.disabled = false; b.textContent = label; } }, 5000);
       } catch (err) {
-        if (isCtxInvalid(err)) { showReloadCard(doc); }
-        if (msg) msg.textContent = '✗ 擴充功能已更新，請按上方「立即重新整理」';
-        b.disabled = false;
-        b.textContent = '🗄 歸檔';
-        return;
+        if (isCtxInvalid(err)) showReloadCard(doc);
+        reset('未能啟動歸檔，請先核對原系統狀態。');
       }
-      if (msg) msg.textContent = `🗄 ${docNo} 存查歸檔中…（公文製作視窗會自動處理；若「確定」出現紅框請自己按）`;
-      send.click(); // 跟手動按「傳送至下一關」一樣
     });
     wrap.insertBefore(b, wrap.querySelector('.gw-msg'));
   }
 
-  // 「請設定公文(…)複/傳閱後，將公文送下一關(存查歸檔)並清稿處理!!」確認窗：是擴充功能送來的就代按確定
+  // 只代按已識別的「送下一關」前置提示，簽章及正式發文均在 EDMS 由本人完成。
   async function handleArchiveConfirm() {
     if (!/GDMS_Message/i.test(location.pathname)) return;
-    let job = null;
-    try { job = (await chrome.storage.local.get('pendingArchive')).pendingArchive; } catch (e) { return; }
-    if (!job || Date.now() - job.ts > ARCHIVE_MAX_AGE) return;
-    const text = document.body ? document.body.innerText : '';
-    if (!text.includes('(' + job.docNo + ')') || !/存查歸檔/.test(text)) return; // 不是這份或不是存查歸檔就不動
+    let st = {};
+    try { st = await chrome.storage.local.get(['pendingArchive', BATCH_KEY]); } catch (e) { return; }
+    const job = st && st.pendingArchive;
+    if (!job || !/^\d{10}$/.test(job.docNo) || !Number.isFinite(job.ts) || Date.now() < job.ts || Date.now() - job.ts > ARCHIVE_MAX_AGE) return;
+    const kind = job.kind || '存查歸檔';
+    const text = String((document.body && (document.body.innerText || document.body.textContent)) || '').normalize('NFKC').replace(/\s/g, '');
+    if (!text.includes('(' + job.docNo + ')') || !['存查歸檔', '發文歸檔'].includes(kind)) return;
+    if (kind === '發文歸檔') {
+      if ((st[BATCH_KEY] && st[BATCH_KEY].active) || document.querySelector('input[type=password],#rtbcPIN_CODE,#RadButtonOK')) return;
+      const prompt = '請設定公文(' + job.docNo + ')';
+      if (!text.startsWith(prompt) || !/^(?:複\/傳閱後|複閱後|傳閱後),?將公文送下一關\(發文歸檔\)並清稿處理[!。]*(?:確定)?(?:取消|離開)?$/.test(text.slice(prompt.length))) return;
+    } else if (!text.includes('存查歸檔') || text.includes('發文歸檔')) return;
     const ok = document.getElementById('btnOK');
-    if (ok) ok.click();
+    if (ok && !ok.disabled) ok.click();
   }
 
   function decorateList(doc) {
@@ -2075,6 +2103,8 @@
           const { gov, items } = parseEattDoc(edoc);
           return { meta, gov, items };
         });
+        const oldOnly = tr.querySelector('[data-gw-archive-only]');
+        if (oldOnly) oldOnly.remove();
         numCell.appendChild(wrap);
       }
       const wrap = tr.querySelector('.gw-btns');
@@ -2083,6 +2113,24 @@
       if (mainTab) addSignButton(doc, wrap, tr, false);
       if (reviewTab) addSignButton(doc, wrap, tr, true);
       if (commitList) addArchiveButton(doc, wrap, tr);
+    }
+    // 自創發文可能沒有 EDOCWinOpen 電子檔連結，仍可從結案方式及傳送鍵辨識。
+    if (commitList) {
+      for (const tr of listRows(doc)) {
+        const existing = tr.querySelector('[data-gw-archive-only]');
+        if (existing) { addArchiveButton(doc, existing, tr); continue; }
+        if (!tr.querySelector(SEL_GDMS_MSG) || !archiveKind(tr) || tr.querySelector('.gw-btns')) continue;
+        const cell = [...tr.cells].find((td) => /^\d{10}$/.test(cleanCellText(td)));
+        if (!cell) continue;
+        const wrap = doc.createElement('span');
+        wrap.className = 'gw-btns';
+        wrap.dataset.gwArchiveOnly = '1';
+        const msg = doc.createElement('span');
+        msg.className = 'gw-msg';
+        wrap.appendChild(msg);
+        cell.appendChild(wrap);
+        addArchiveButton(doc, wrap, tr);
+      }
     }
     markDueDates(doc);
     placeToggle(doc);

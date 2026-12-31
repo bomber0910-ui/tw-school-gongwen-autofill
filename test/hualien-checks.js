@@ -252,7 +252,7 @@ const psHostMatch = psInstaller.match(/\$name\s*=\s*'([^']+)'/);
 assert.ok(edHostMatch && psHostMatch && edHostMatch[1] === psHostMatch[1], 'edition.js convertHost must match install-converter.ps1 $name');
 assert.ok(!/mgngigfchifffeiajgekeeadcoglcfbe|smes/i.test(psInstaller), 'install-converter.ps1 must NOT contain Taoyuan store ID or SMES');
 assert.ok(/bomber0910-ui\/tw-school-gongwen-autofill\/hualien\/extension\/native\//.test(optionsCode), 'options.js native installer URL must point to hualien branch');
-assert.ok(/const pinEl = d\.getElementById\('rtbcPIN_CODE'\);\s*if \(!pinEl \|\| !pinEl\.value\)/.test(edmsMainCode), 'edms-main.js must null-check rtbcPIN_CODE');
+assert.ok(!/pinEl\.value|getElementById\(['"]rtbcPIN_CODE['"]\)\.value/.test(edmsMainCode), 'edms-main.js must NOT read rtbcPIN_CODE.value (v0.5.18+ zero-PIN-read hardening)');
 assert.ok(/花蓮縣公文自動填入小幫手[\s\S]{0,30}esc\(ver\)/.test(odisCode), 'odis.js update banner must use Hualien name and esc(ver)');
 assert.ok(/querySelectorAll\([^)]*script,\s*style/.test(hlcNewsCode), 'hlc-news.js extractTitle must strip script/style tags');
 
@@ -264,10 +264,10 @@ assert.ok(/文章分類/.test(panelCode), 'panel.js must remind users to verify 
 assert.ok(/花蓮安全版已移除背景自動點擊/.test(odisCode), 'odis.js batch archive intro must explain manual OK click in Hualien build');
 const guideHtml = fs.readFileSync(path.join(ROOT, 'hualien', '花蓮縣公文自動填入小幫手_教學手冊.html'), 'utf8');
 assert.ok(/彈出式視窗/.test(guideHtml), 'tutorial guide must include pop-up blocker FAQ');
-assert.ok(!/戰情室|戰情|系統管理員|管理員/.test(guideHtml), 'tutorial guide must NOT contain forbidden terms');
+assert.ok(!/戰情室|戰情|系統管理員|管理員|承辦|豐裡|林榮|校務站/.test(guideHtml), 'tutorial guide must NOT contain forbidden or single-school terms');
 
 // 19. 回歸測試（v0.5.13 花蓮縣公版收斂：移除豐裡專屬選項與單校網址、保留 sensitive-review.js 常駐安全防護）
-assert.strictEqual(manifest.version, '0.5.17', 'manifest.json version must be 0.5.17');
+assert.strictEqual(manifest.version, '0.5.18', 'manifest.json version must be 0.5.18');
 assert.ok(fs.existsSync(path.join(EXT, 'sensitive-review.js')), 'missing sensitive-review.js');
 assert.ok(!fs.existsSync(path.join(EXT, 'flps-review.js')), 'flps-review.js must be renamed to sensitive-review.js');
 assert.ok(!fs.existsSync(path.join(EXT, 'flps-intake.js')), 'flps-intake.js must be removed from public county edition');
@@ -392,6 +392,29 @@ Promise.all([
   assert.strictEqual(senR.checkPublicRisk('請聯繫 0912-345-678'), true, 'sensitive-review must catch hyphenated mobile number');
   assert.deepStrictEqual(senR.findPublicRiskHits('密等：密'), ['密等標記'], 'findPublicRiskHits must report 密等標記 for 密等：密');
   assert.ok(/new DOMParser\(\)\.parseFromString\(String\(rawHtml/.test(panelCode) && /extractPlainText\(pubHtml\)/.test(panelCode), 'panel.js must parse pubHtml with DOMParser instead of innerHTML');
+  // 34. 回歸測試（v0.5.18 單件發文歸檔整合與 M1 對稱性：不讀 PIN 值、統一 2000 字視窗、排除來文號、ev.origin 對稱、保留 v0.5.17 掛鉤）
+  const edmsCode34 = fs.readFileSync(path.join(EXT, 'edms.js'), 'utf8');
+  assert.ok(!/pinEl\.value/.test(edmsMainCode), 'edms-main.js must NOT read rtbcPIN_CODE.value');
+  assert.ok(/window\.__gwVerifyArchiveDocument/.test(edmsMainCode) && /window\.__gwSignText/.test(edmsMainCode), 'edms-main.js must keep v0.5.17 and v0.5.18 test hooks');
+  assert.ok(/\.slice\(0,\s*2000\)/.test(edmsCode34) && /\.slice\(0,\s*2000\)/.test(edmsMainCode), 'documentRoute() and verifyArchiveDocument() must share 2000-char scan window');
+  assert.ok(/\(\?:\^\|\[[^\]]*發收來\]\)文號/.test(edmsCode34), 'edms.js pageDocNo() must exclude 來文號/收文號/發文號');
+  assert.ok(/ev\.origin !== POST_ORIGIN/.test(edmsCode34.slice(edmsCode34.indexOf('GW_ARCHIVE_ASK') - 160, edmsCode34.indexOf('GW_ARCHIVE_ASK'))), 'GW_ARCHIVE_ASK listener must verify ev.origin');
+  assert.ok(/data-gw-archive-only/.test(odisCode) && /handleArchiveConfirm/.test(odisCode) && /e\.isTrusted/.test(odisCode), 'odis.js must support self-created outgoing docs and enforce e.isTrusted');
+  // 35. 回歸測試（Claude × ChatGPT 雙視角整體檢核：全域 origin 對稱、busy 回報、常駐核對提示、禁用詞、PRIVACY 同步）
+  for (const [name, src] of [['edms.js', edmsCode34], ['edms-main.js', edmsMainCode]]) {
+    const handlers = src.match(/window\.addEventListener\('message',[\s\S]{0,180}/g) || [];
+    assert.ok(handlers.length >= 4, `${name} must have message listeners`);
+    for (const h of handlers) {
+      assert.ok(/origin\s*[!=]==\s*POST_ORIGIN/.test(h), `M1 symmetry guard: every message listener in ${name} must check origin against POST_ORIGIN -> ${h.split('\n')[1]}`);
+    }
+  }
+  assert.ok(/if \(busy\) \{[\s\S]{0,200}GW_ARCHIVE_DONE/.test(edmsMainCode), 'edms-main.js must reply GW_ARCHIVE_DONE when busy');
+  assert.ok(/if \(ev\.data\.type === 'GW_ARCHIVE_ASK'\) say\(ev\.data\.msg, false, 0\);/.test(edmsCode34), 'GW_ARCHIVE_ASK toast must stay visible until user acts');
+  assert.ok(/archiveKind\(tr\) !== '存查歸檔'/.test(odisCode), 'getArchiveCandidates() must reuse archiveKind()');
+  const optionsHtml35 = fs.readFileSync(path.join(EXT, 'options.html'), 'utf8');
+  assert.ok(!/別的處室承辦/.test(optionsHtml35) && !/別的處室承辦/.test(optionsCode), 'options.html/options.js must NOT use forbidden term 承辦 in user-facing UI');
+  const privacyMd35 = fs.readFileSync(path.join(ROOT, 'hualien', 'PRIVACY.md'), 'utf8');
+  assert.ok(/hlRecentPosts/.test(privacyMd35), 'PRIVACY.md must document hlRecentPosts SHA-256 hash storage');
   if (failures.length) {
     console.error('Hualien checks FAILED:\n' + failures.join('\n'));
     process.exit(1);

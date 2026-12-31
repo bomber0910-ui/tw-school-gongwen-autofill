@@ -213,7 +213,7 @@
     d.body.insertBefore(bar, d.body.firstChild);
   }
   window.addEventListener('message', (ev) => {
-    if (ev.source !== window || !ev.data || ev.data.type !== 'GW_GRAB_CLASS_DONE') return;
+    if (ev.source !== window || ev.origin !== POST_ORIGIN || !ev.data || ev.data.type !== 'GW_GRAB_CLASS_DONE') return;
     const f = fileFrame();
     const bar = f && f.document.getElementById('gw-grab-cls-bar');
     const txt = bar && bar.querySelector('span');
@@ -874,13 +874,17 @@
     lastFilled = signText();
   }
 
-  // ---------- 存查歸檔（決行模式的「傳送歸檔」） ----------
+  // ---------- 決行公文歸檔（存查與單件發文） ----------
   function sendNextFrame() {
     for (let i = 0; i < window.frames.length; i++) {
       const f = window.frames[i];
       try {
         const el = f.document.getElementById('rtbcPIN_CODE');
-        if (el && visible(el) && f.$find) return f;
+        if (!f.frameElement || !visible(f.frameElement)) continue;
+        const doc = f.document;
+        const flow = doc.getElementById('rcbcEVN_NAME_Input');
+        const ok = doc.getElementById('RadButtonOK');
+        if ((el && visible(el) && f.$find) || (flow && ok && visible(flow) && visible(ok))) return f;
       } catch (e) { /* ignore */ }
     }
     return null;
@@ -934,21 +938,26 @@
     return true;
   }
 
-  // 「線上簽核傳送」共用流程：等選單就緒 → 開視窗（沒開出時補點一次）→ 核對 → 自動按確定（真實點擊）→ 等視窗關掉
-  // check(evn, user) 回傳錯誤訊息字串（不對就停），或空字串（可以送）
-  async function sendNext(menuText, check, note) {
+  // 等選單就緒、核對傳送方式，保留最後的確認及簽章給使用者。
+  // check(evn, user) 有疑義時回傳錯誤訊息，通過後等使用者確認。
+  async function sendNext(menuText, check, note, job = null) {
     // 2026-12-15：決行模式剛開啟時，readyState 雖為 complete，但 RadMenu 與 ASP.NET PostBack 常還沒就緒，
-    // 太早點擊會被系統吃掉而卡住；先等系統閒置＋選單物件就緒，若第一次沒開出再自動補點一次。
+    // 先等系統閒置和選單就緒。歸檔不重複點選傳送鍵。
     await waitFor(() => !inPostBack(window), 8000, 200);
-    await waitFor(() => hasTopMenuReady(menuText), 10000, 200);
+    if (!job || !sendNextFrame()) await waitFor(() => hasTopMenuReady(menuText), 10000, 200);
     await sleep(400);
-    if (!clickTopMenu(menuText)) throw new Error('這個畫面沒有「' + menuText + '」');
+    if (job) verifyArchiveDocument(job);
+    if (!(job && sendNextFrame()) && !clickTopMenu(menuText)) throw new Error('這個畫面沒有「' + menuText + '」');
     // 「傳送」會先自動儲存再開視窗，等久一點；存檔失敗（檔號空白）或其他系統警告就不會開視窗，要一起看
     let got = await waitFor(() => sendNextFrame() || fileNoError() || anySystemAlert(), 8000, 300);
     if (!got) {
       await waitFor(() => !inPostBack(window), 5000, 200);
       got = sendNextFrame() || fileNoError() || anySystemAlert();
-      if (!got && clickTopMenu(menuText)) {
+      if (!got && job) {
+        verifyArchiveDocument(job);
+        got = await waitFor(() => sendNextFrame() || fileNoError() || anySystemAlert(), 15000, 300);
+      }
+      if (!got && !job && clickTopMenu(menuText)) {
         got = await waitFor(() => sendNextFrame() || fileNoError() || anySystemAlert(), 15000, 300);
       }
     }
@@ -965,13 +974,15 @@
     await sleep(600);
     const d = f.document;
     const val = (id) => ((d.getElementById(id) || {}).value || '').trim();
+    if (job) await waitFor(() => val('rcbcEVN_NAME_Input') && (val('rcbcEVN_NAME_Input') !== '存查歸檔' || val('rcbcUSER_NAME_Input')), 3500, 120);
     const evn = val('rcbcEVN_NAME_Input');
     const user = val('rcbcUSER_NAME_Input');
     const bad = check(evn, user);
     if (bad) throw new Error(bad);
-    // PIN 只檢查有沒有被公文系統記住，擴充功能絕不填寫
-    const pinEl = d.getElementById('rtbcPIN_CODE');
-    if (!pinEl || !pinEl.value) throw new Error('憑證 PIN 碼沒有記住（或欄位尚未就緒），請在視窗裡自己輸入後按確定');
+    // 只辨識簽核對話框，憑證由 EDMS 管理，無須讀取 PIN。
+    if (job) verifyArchiveDocument(job);
+    const outgoing = !!job && evn === '發文歸檔';
+    if (job) job.kind = evn;
     // 「確定」按下後公文系統要開 localhost:61161 的簽章小視窗讀憑證卡；
     // 程式 .click() 代按（沒有真人點擊身分）會跳「初始化卡片及讀卡機等硬體發生錯誤(P11錯誤)」，
     // 花蓮版已移除 debugger 權限，不透過背景代按；維持框紅提示由使用者本人確認並手動按下「確定」。
@@ -981,7 +992,7 @@
     let submittingNotified = false;
     const markSubmitting = () => {
       pressedOk = true;
-      if (!submittingNotified && menuText === '傳送歸檔') {
+      if (!outgoing && !submittingNotified && menuText === '傳送歸檔') {
         submittingNotified = true;
         window.postMessage({ type: 'GW_ARCHIVE_SUBMITTING' }, POST_ORIGIN);
       }
@@ -990,17 +1001,28 @@
       const el = t && (t.closest ? t : t.parentElement);
       return el && el.closest ? el.closest(sel) : null;
     };
-    d.addEventListener('click', (e) => {
-      if (e.isTrusted && closestEl(e.target, '#RadButtonOK')) markSubmitting();
-      else if (closestEl(e.target, '#RadButtonCancel, [id*="Cancel"], [id*="Exit"]') || /^(?:離開|取消)$/.test((e.target && e.target.textContent || '').trim())) {
+    let changed = false;
+    const onConfirm = (e) => {
+      if (e.isTrusted && closestEl(e.target, '#RadButtonOK')) {
+        if (job) {
+          try { verifyArchiveDocument(job); } catch { changed = true; }
+          if (val('rcbcEVN_NAME_Input') !== evn || val('rcbcUSER_NAME_Input') !== user) changed = true;
+          if (changed) {
+            try { e.preventDefault(); e.stopPropagation(); } catch (_) { /* ignore */ }
+            return;
+          }
+        }
+        markSubmitting();
+      } else if (closestEl(e.target, '#RadButtonCancel, [id*="Cancel"], [id*="Exit"]') || /^(?:離開|取消)$/.test((e.target && e.target.textContent || '').trim())) {
         pressedOk = false;
         if (submittingNotified) {
           submittingNotified = false;
           window.postMessage({ type: 'GW_ARCHIVE_CANCELLED' }, POST_ORIGIN);
         }
       }
-    }, true);
-    await sleep(1500); // 讓簽核視窗初始化完
+    };
+    d.addEventListener('click', onConfirm, true);
+    if (!job) await sleep(1500); // 讓簽核視窗初始化完
     const prevAlert = anySystemAlert();
     const prevAlertText = prevAlert ? prevAlert.alertText : '';
     const hadMenuBefore = hasTopMenu(menuText);
@@ -1034,7 +1056,8 @@
       return false;
     };
     let waitRes = null;
-    const what = `${evn} → ${user}`;
+    let marker = null;
+    const what = outgoing ? '發文歸檔' : `${evn} → ${user}`;
     try {
       const auto = await trustedClickOk(f);
       if (auto.ok) markSubmitting();
@@ -1045,9 +1068,15 @@
           st.textContent = '#RadButtonOK{outline:4px solid #c0392b!important;outline-offset:3px;animation:gwPulse 1s ease-in-out infinite}'
             + '@keyframes gwPulse{50%{outline-color:#f1c40f}}';
           d.head.appendChild(st);
+          marker = st;
           try { btn.focus(); } catch (e) { /* ignore */ }
         }
-        window.postMessage({ type: 'GW_ARCHIVE_ASK', msg: `已核對：${what}。請確認後親自點擊紅框的「確定」完成簽章送出。` }, POST_ORIGIN);
+        window.postMessage({
+          type: 'GW_ARCHIVE_ASK',
+          msg: outgoing
+            ? '發文歸檔｜請核對傳送對象、發文方式、受文者與附件，再親自按「確定」簽章。'
+            : `已核對：${what}。請確認後親自點擊紅框的「確定」完成簽章送出。`,
+        }, POST_ORIGIN);
       } else {
         window.postMessage({ type: 'GW_ARCHIVE_ASK', msg: `${note}已核對：${what}。請確認後親自點擊「確定」完成簽章送出…` }, POST_ORIGIN);
       }
@@ -1055,6 +1084,7 @@
       let settledSince = 0;
       let menuStillSince = 0;
       waitRes = await waitFor(() => {
+        if (changed) return { changed: true };
         const al = anySystemAlert();
         if (al && al.alertText && al.alertText !== prevAlertText) return { alert: al.alertText };
         if (hasOpenSignPopup()) { settledSince = 0; menuStillSince = 0; return null; }
@@ -1073,8 +1103,11 @@
         return null;
       }, 5 * 60 * 1000, 150);
     } finally {
+      d.removeEventListener('click', onConfirm, true);
+      if (marker) marker.remove();
       for (const restore of restores) restore();
     }
+    if (waitRes && waitRes.changed) throw new Error('文號、傳送方式或對象已變動，無法核對結果，請回原系統查證。');
     if (waitRes && waitRes.alert) {
       if (submittingNotified) {
         submittingNotified = false;
@@ -1094,9 +1127,32 @@
     return what;
   }
 
-  async function archive() {
-    return sendNext('傳送歸檔', (evn, user) => (evn !== '存查歸檔' ? '傳送方式不是「存查歸檔」（是「' + evn + '」），請自己確認'
-      : user !== '檔管人員' ? '傳送對象不是「檔管人員」，請自己確認' : ''), '歸檔：');
+  function verifyArchiveDocument(job) {
+    const top = String((document.body && (document.body.innerText || document.body.textContent)) || '').slice(0, 2000);
+    const numMatch = top.match(/(?:^|[^發收來])文號\s*[：:]?\s*(\d{10})(?!\d)/);
+    const number = numMatch ? numMatch[1] : '';
+    if (number && job.docNo && number !== job.docNo) throw new Error('編輯中的文號已更換，請回清單重新核對。');
+    const out = /文件資訊\s*[：:]\s*發文(?=[，,、。\s]|$)/.test(top);
+    if (out && job.expected === '存查歸檔') throw new Error('存查工作不可用於發文，請獨立核對這一件。');
+    if (out || job.kind === '發文歸檔' || job.expected === '發文歸檔') {
+      if (job.batch) throw new Error('發文歸檔限單件辦理，請結束批次後個別核對。');
+      if (!number || number !== job.docNo) throw new Error('發文歸檔需核對同一文號，請回原件確認。');
+    }
+    return out;
+  }
+  async function archive(job) {
+    verifyArchiveDocument(job);
+    return sendNext('傳送歸檔', (evn, user) => {
+      if (!['存查歸檔', '發文歸檔'].includes(evn)) return '無法辨識歸檔方式，請自行核對。';
+      if (job.expected && evn !== job.expected) return '傳送方式與清單或文件資訊不同，請回原件確認。';
+      if (evn === '存查歸檔') {
+        if (verifyArchiveDocument(job)) return '發文文件與存查方式不符，請人工核對。';
+        return user === '檔管人員' ? '' : '存查歸檔的對象不是檔管人員，請人工核對。';
+      }
+      job.kind = evn;
+      verifyArchiveDocument(job);
+      return '';
+    }, '歸檔：', job);
   }
 
   // 上方選單有沒有這一項（新增、還沒存過的便簽，選單只有「檔案／簽稿／檢視」，存檔後才出現「傳送」）
@@ -1342,16 +1398,20 @@
   }
   let busy = false;
   window.addEventListener('message', async (ev) => {
-    if (ev.source !== window || !ev.data || ev.data.type !== 'GW_ARCHIVE' || busy) return;
+    if (ev.source !== window || ev.origin !== POST_ORIGIN || !ev.data || ev.data.type !== 'GW_ARCHIVE') return;
+    const job = { docNo: String(ev.data.docNo || ''), expected: ev.data.expected || '', batch: !!ev.data.batch };
+    if (busy) {
+      window.postMessage({ type: 'GW_ARCHIVE_DONE', kind: job.kind || job.expected, ok: false, msg: '前一個操作仍在進行中，請稍候再試' }, POST_ORIGIN);
+      return;
+    }
     busy = true;
     try {
       await waitFor(() => document.readyState === 'complete' && !inPostBack(window), 20000, 200);
       preflightGuard();
-      await waitFor(() => hasTopMenuReady('傳送歸檔'), 10000, 200);
-      await archive();
-      window.postMessage({ type: 'GW_ARCHIVE_DONE', ok: true, msg: '' }, POST_ORIGIN);
+      await archive(job);
+      window.postMessage({ type: 'GW_ARCHIVE_DONE', kind: job.kind || job.expected, ok: true, msg: '' }, POST_ORIGIN);
     } catch (err) {
-      window.postMessage({ type: 'GW_ARCHIVE_DONE', ok: false, msg: String(err && err.message || err) }, POST_ORIGIN);
+      window.postMessage({ type: 'GW_ARCHIVE_DONE', kind: job.kind || job.expected, ok: false, msg: String(err && err.message || err) }, POST_ORIGIN);
     } finally {
       busy = false;
     }
@@ -1424,7 +1484,11 @@
   window.__gwFillDecisionOpinion = fillDecisionOpinion; // 給測試用
 
   window.addEventListener('message', async (ev) => {
-    if (ev.source !== window || !ev.data || ev.data.type !== 'GW_SIGN_FILL' || busy) return;
+    if (ev.source !== window || ev.origin !== POST_ORIGIN || !ev.data || ev.data.type !== 'GW_SIGN_FILL') return;
+    if (busy) {
+      window.postMessage({ type: 'GW_SIGN_DONE', ok: false, msg: '前一個操作仍在進行中，請稍候再試', steps: [], cancelled: false }, POST_ORIGIN);
+      return;
+    }
     busy = true;
     const job = ev.data.job || {};
     if (job.aiDraft) { job.autoSend = false; job.sendOnly = false; job.allowDecisionSend = false; }
@@ -1490,7 +1554,7 @@
   });
   // 純本機從編輯頁擷取目前來文欄位與右側文稿總管附件名稱（供 Alt+Shift+E 轉寄 Email 使用）
   window.addEventListener('message', (ev) => {
-    if (ev.source !== window || !ev.data || ev.data.type !== 'GW_EXTRACT_EMAIL_INFO') return;
+    if (ev.source !== window || ev.origin !== POST_ORIGIN || !ev.data || ev.data.type !== 'GW_EXTRACT_EMAIL_INFO') return;
     const docs = [document];
     for (let i = 0; i < window.frames.length; i++) {
       try { docs.push(window.frames[i].document); } catch (e) { /* ignore */ }
@@ -1543,5 +1607,11 @@
   window.__gwFindSignContentTarget = findSignContentTarget; // 給行為模擬測試用
   window.__gwFillMemoSectionIfEmpty = fillMemoSectionIfEmpty; // 給行為模擬測試用
   window.__gwSetContent = setContent; // 給行為模擬測試用
+  window.__gwVerifyArchiveDocument = verifyArchiveDocument; // 給行為模擬測試用
+  window.addEventListener('message', (e) => {
+    if (e.source === window && e.origin === POST_ORIGIN && e.data && e.data.type === 'GW_ARCHIVE_PROBE') {
+      window.postMessage({ type: 'GW_SIGN_READY' }, POST_ORIGIN);
+    }
+  });
   window.postMessage({ type: 'GW_SIGN_READY' }, POST_ORIGIN);
 })();

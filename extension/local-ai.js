@@ -77,10 +77,11 @@
     const disabled = {ok:false,blocked:true,error:'本地 AI 功能已停用'};
     if (!enabled()) return disabled;
     const joined = `${title}\n${summary}`.trim();
+    const checkText = [title, summary, baseTemplate].filter(Boolean).join('\n').trim();
     const R = root.HLSensitiveReview;
-    const blocked = !R || (typeof R.checkPublicRisk === 'function' ? R.checkPublicRisk(joined) : (R.restricted(joined) || R.risk(joined)));
+    const blocked = !R || (typeof R.checkPublicRisk === 'function' ? R.checkPublicRisk(checkText) : (R.restricted(checkText) || R.risk(checkText)));
     if (blocked) {
-      const hits = R && typeof R.findPublicRiskHits === 'function' ? R.findPublicRiskHits(joined) : [];
+      const hits = R && typeof R.findPublicRiskHits === 'function' ? R.findPublicRiskHits(checkText) : [];
       const tip = hits.length ? `（命中：${hits.join('、')}）` : '';
       return { ok: false, blocked: true, error: `偵測到密件、限閱、敏感、個資或非公開字樣${tip}，已停用本地 AI，請人工處理。` };
     }

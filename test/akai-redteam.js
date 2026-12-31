@@ -49,6 +49,19 @@ const mustHoldCases = [
   { name: '空白拆字名單', text: '主旨：檢送學 生 名 單一份', expectHit: '名單' },
   { name: '非公開用語', text: '主旨：本表不得公開，請留意', expectHit: '不得公開' },
   { name: '戶籍非公開', text: '主旨：查填學生戶籍資料', expectHit: '戶籍' },
+  { name: '教師成績考核委員會', text: '主旨：檢送本校教師成績考核委員會會議紀錄', expectHit: '教師成績考核委員會' },
+  { name: '特教生鑑定', text: '主旨：有關特教生鑑定事宜', expectHit: '特教生鑑定' },
+  { name: '情緒行為障礙', text: '主旨：學生情緒行為障礙評估', expectHit: '情緒行為障礙' },
+  { name: '學生通訊錄', text: '主旨：檢送學生通訊錄請查照', expectHit: '通訊錄' },
+  { name: '班級電話簿', text: '主旨：檢送班級電話簿一份', expectHit: '電話簿' },
+  { name: '家庭訪問紀錄', text: '主旨：有關學生家庭訪問紀錄彙整', expectHit: '家庭訪問' },
+  { name: '認輔紀錄表', text: '主旨：檢送認輔紀錄表', expectHit: '認輔' },
+  { name: '絕密文件', text: '主旨：檢送本案絕密文件', expectHit: '絕密' },
+  { name: '極密案件', text: '主旨：檢送極密案件', expectHit: '極密' },
+  { name: '密級普通密', text: '密級：普通密\n主旨：測試公文', expectHit: '密等標記' },
+  { name: '連字號身分證字號', text: '主旨：學生證號 A123-456-789 請查照', expectHit: '身分證字號', forbidRaw: 'A123-456-789' },
+  { name: '連字號居留證統一證號', text: '主旨：外來人口統一證號 A800-123-456', expectHit: '身分證字號', forbidRaw: 'A800-123-456' },
+  { name: '監視器調閱', text: '主旨：校園監視器調閱申請', expectHit: '監視器調閱' },
 ];
 
 for (const c of mustHoldCases) {
@@ -119,11 +132,14 @@ async function testLocalAi() {
     const r2 = await AI.suggestDraft({ title: '請聯繫 0912-345-678 確認' });
     const r3 = await AI.suggestDraft({ title: '本表不得公開，請依說明辦理' });
     const r4 = await AI.suggestDraft({ title: '檢送學生戶籍資料' });
+    const r5 = await AI.suggestDraft({ title: '轉知一般研習資訊', baseTemplate: '請洽王小明 A123-456-789 辦理' });
     assert.strictEqual(r1.blocked, true, '[紅隊] local-ai 必須擋下密等：密');
     assert.strictEqual(r2.blocked, true, '[紅隊] local-ai 必須擋下連字號手機');
     assert.strictEqual(r3.blocked, true, '[紅隊] local-ai 必須擋下非公開用語（不得公開）');
     assert.ok(r3.error.includes('不得公開'), '[紅隊] local-ai 擋下非公開用語時應列出命中字詞');
     assert.strictEqual(r4.blocked, true, '[紅隊] local-ai 必須擋下戶籍非公開用語');
+    assert.strictEqual(r5.blocked, true, '[紅隊] local-ai 必須擋下 baseTemplate 內含之連字號個資');
+    assert.ok(!r5.error.includes('A123-456-789'), '[紅隊] local-ai 錯誤訊息不可外露 baseTemplate 原始個資');
     assert.strictEqual(createCalls, 0, '[紅隊] 敏感／非公開件絕不可呼叫 LanguageModel.create()');
   }
 

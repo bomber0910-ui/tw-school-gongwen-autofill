@@ -200,6 +200,7 @@
       .note { flex: none; display: block; font-size: 12px; color: #3d4f43; margin: 6px 0 0; padding-top: 6px; border-top: 1px solid #e2eee4; }
       .toast { position: fixed; left: 50%; top: 56px; transform: translateX(-50%); width: min(640px, calc(100vw - 32px)); padding: 11px 14px; border-radius: 10px;
         background: #1c2a21; color: #fff; box-shadow: 0 10px 28px rgba(0,0,0,.32); display: none; z-index: 2147483001; }
+      .toast.archive-hint { top: auto; bottom: 12px; width: min(540px, calc(100vw - 52px)); padding: 7px 10px; }
       .toast.show { display: flex; align-items: flex-start; gap: 10px; }
       .toast.err { background: #8e1f14; border: 2px solid #fca5a5; }
       .toast-body { flex: 1; min-width: 0; font-size: 13.5px; line-height: 1.55; white-space: pre-line; }
@@ -258,16 +259,16 @@
             <span class="guide-title">🗄 決行公文可直接一鍵歸檔</span>
             <button class="guide-x" type="button" aria-label="關閉歸檔提示">✕</button>
           </div>
-          <p class="guide-desc">這份公文已進入決行階段，點下方按鈕就能自動「傳送歸檔 → 檔管人員」。</p>
+          <p class="guide-desc">依系統傳送方式協助存查或發文歸檔，最後請自行確認。</p>
           <div class="guide-actions">
             <button class="guide-open" type="button">立即一鍵歸檔 →</button>
             <button class="guide-ok" type="button">我知道了</button>
           </div>
         </div>
-        <button class="fab fab-archive" type="button" title="存查歸檔：自動執行「傳送歸檔 → 檔管人員」並完成確定">
+        <button class="fab fab-archive" type="button" title="開啟傳送歸檔，請核對傳送方式並親自簽章">
           <span class="fab-icon" aria-hidden="true">🗄</span>
           <span class="fab-text">一鍵歸檔</span>
-          <span class="fab-badge">決行存查</span>
+          <span class="fab-badge">決行</span>
         </button>
       </div>
     </div>
@@ -302,6 +303,7 @@
   let archiving = false;
   $('.toast-x').addEventListener('click', () => toast.classList.remove('show'));
   function say(msg, err, ms, actions) {
+    toast.classList.toggle('archive-hint', archiving && !err);
     toastMsg.textContent = msg;
     toast.classList.toggle('err', !!err);
     toastActions.textContent = '';
@@ -377,11 +379,21 @@
   function ensureHostMounted() {
     if (document.body && !host.isConnected) document.body.appendChild(host);
   }
+  function documentRoute() {
+    const top = String((document.body && (document.body.innerText || document.body.textContent)) || '').slice(0, 2000);
+    const m = top.match(/文件資訊\s*[：:]\s*(發文|收文|存查)(?=[，,、。\s]|$)/);
+    return m && m[1] === '發文' ? '發文歸檔' : m && m[1] === '存查' ? '存查歸檔' : '';
+  }
   let lastSubjectHint = '';
   // 依頁面是否出現「傳送歸檔」切換左下角模式：決行歸檔頁只顯示「一鍵歸檔」，主辦公文頁顯示「一鍵簽辦範本」
   function syncMode() {
     ensureHostMounted();
     const nextArchive = hasArchiveMenu();
+    if (nextArchive && !archiving) {
+      const kind = documentRoute();
+      archiveText.textContent = kind || '一鍵歸檔';
+      $('.fab-archive .fab-badge').textContent = kind === '發文歸檔' ? '單件' : '決行';
+    }
     if (nextArchive !== isArchiveMode) {
       isArchiveMode = nextArchive;
       modeSign.hidden = isArchiveMode;
@@ -631,11 +643,13 @@
   });
   $('.guide-archive .guide-x').addEventListener('click', () => hideArchiveGuide(true));
   $('.guide-archive .guide-ok').addEventListener('click', () => hideArchiveGuide(true));
-  $('.guide-archive .guide-open').addEventListener('click', () => {
+  $('.guide-archive .guide-open').addEventListener('click', (e) => {
+    if (!e.isTrusted) return;
     hideArchiveGuide(true);
     triggerArchiveNow();
   });
-  archiveBtn.addEventListener('click', () => {
+  archiveBtn.addEventListener('click', (e) => {
+    if (!e.isTrusted) return;
     archiveUsedCount += 1;
     applyCalmMode();
     hideArchiveGuide(archiveUsedCount >= 2);
@@ -800,7 +814,7 @@
     setTimeout(() => toIn.focus(), 20);
   }
   window.addEventListener('message', (ev) => {
-    if (ev.source !== window || !ev.data || ev.data.type !== 'GW_EMAIL_INFO_RESULT') return;
+    if (ev.source !== window || ev.origin !== POST_ORIGIN || !ev.data || ev.data.type !== 'GW_EMAIL_INFO_RESULT') return;
     if (emailWaiter) { clearTimeout(emailWaiter); emailWaiter = null; }
     const info = ev.data.info || {};
     toast.classList.remove('show');
@@ -927,7 +941,7 @@
 
   // 監聽「檔號設定」視窗一鍵存入的請求
   window.addEventListener('message', async (ev) => {
-    if (ev.source !== window || !ev.data || ev.data.type !== 'GW_GRAB_CLASS') return;
+    if (ev.source !== window || ev.origin !== POST_ORIGIN || !ev.data || ev.data.type !== 'GW_GRAB_CLASS') return;
     const cls = String(ev.data.cls || '').trim();
     const name = String(ev.data.name || '').trim();
     const caseNo = String(ev.data.caseNo || '01').trim() || '01';
@@ -1035,7 +1049,7 @@
     return '';
   }
   window.addEventListener('message', (ev) => {
-    if (ev.source !== window || !ev.data || ev.data.type !== 'GW_SIGN_DONE') return;
+    if (ev.source !== window || ev.origin !== POST_ORIGIN || !ev.data || ev.data.type !== 'GW_SIGN_DONE') return;
     const wantedSend = signSending;
     running = false;
     signSending = false;
@@ -1103,9 +1117,9 @@
     }
     for (const d of allSameOriginDocs()) {
       const txt = (d.body && (d.body.textContent || d.body.innerText)) || '';
-      const m = txt.match(/文號\s*[：:]?\s*(\d{10})/);
+      const m = txt.match(/(?:^|[^發收來])文號\s*[：:]?\s*(\d{10})(?!\d)/);
       if (m) return m[1];
-      for (const inp of d.querySelectorAll('input[value]')) {
+      for (const inp of d.querySelectorAll('input[value]:not([type=password]):not([id*=pin i]):not([name*=pin i])')) {
         const nm = (inp.id || '') + ' ' + (inp.name || '');
         const v = String(inp.value || '').trim();
         if (/(?:DOC|GDOC|FILE)/i.test(nm) && /^\d{10}$/.test(v)) return v;
@@ -1123,7 +1137,7 @@
     for (const d of allSameOriginDocs()) {
       const txt = norm((d.body && (d.body.textContent || d.body.innerText)) || '');
       if (txt.includes(want)) return true;
-      for (const inp of d.querySelectorAll('input[value]')) {
+      for (const inp of d.querySelectorAll('input[value]:not([type=password]):not([id*=pin i]):not([name*=pin i])')) {
         if (norm(inp.value).includes(want)) return true;
       }
     }
@@ -1133,6 +1147,8 @@
   function archiveJobMatchesPage(job) {
     if (!job || !job.docNo) return false;
     const no = pageDocNo();
+    if (job.kind === '發文歸檔') return /^\d{10}$/.test(no) && no === job.docNo;
+    if (documentRoute() === '發文歸檔') return false;
     if (no) return no === job.docNo;
     if (pageContainsText(job.docNo)) return true;
     const subj = String(job.subject || '').replace(/\s+/g, '').replace(/^(?:轉知|檢送|函轉|有關|關於|為)+/, '');
@@ -1184,13 +1200,23 @@
   function cancelCloseEditor() {
     if (closeEditorTimer) { clearTimeout(closeEditorTimer); closeEditorTimer = 0; }
   }
-  function triggerArchiveNow(docNoOverride) {
-    if (archiving) return;
+  function triggerArchiveNow(docNoOverride, expected) {
+    if (archiving || running) return;
+    if (!archiveBridgeReady) {
+      window.postMessage({ type: 'GW_ARCHIVE_PROBE' }, POST_ORIGIN);
+      return say('歸檔元件仍在載入，請稍後再按一次。', false, 3500);
+    }
     cancelCloseEditor();
     if (!hasArchiveMenu()) {
       say('目前頁面沒有「傳送歸檔」功能，請確認這份公文是否已在決行模式。', true, 8000);
       return;
     }
+    const kind = expected || documentRoute();
+    if (kind === '發文歸檔' && (activeBatchDocNo || !pageDocNo() || (docNoOverride && docNoOverride !== pageDocNo()))) {
+      say('發文歸檔須逐件核對文號，請先結束批次並確認目前公文。', true, 6000);
+      return;
+    }
+    if (kind && documentRoute() && kind !== documentRoute()) return say('清單與文件資訊的歸檔方式不符，請人工核對。', true, 6000);
     archiving = true;
     archiveSubmitting = false;
     archiveReadySince = 0;
@@ -1200,13 +1226,21 @@
     archiveText.textContent = '歸檔中…';
     const docNo = docNoOverride || pageDocNo() || activeBatchDocNo;
     jobDocNo = docNo;
-    say(`歸檔中${docNo ? '：' + docNo : ''}（存查歸檔 → 檔管人員）…`, false, 0);
-    window.postMessage({ type: 'GW_ARCHIVE', docNo }, POST_ORIGIN);
+    say((kind || '歸檔') + ' · 正在核對傳送方式…', false, 0);
+    window.postMessage({ type: 'GW_ARCHIVE', docNo, expected: kind, batch: !!activeBatchDocNo }, POST_ORIGIN);
   }
+  // MAIN 與隔離環境載入順序不固定。收到回應才取走清單工作，避免過早丟失指令。
   let archiveChecking = false;
+  let archiveBridgeReady = false;
+  window.addEventListener('message', (e) => {
+    if (e.source !== window || e.origin !== POST_ORIGIN || !e.data || e.data.type !== 'GW_SIGN_READY' || archiveBridgeReady) return;
+    archiveBridgeReady = true;
+    tryArchive();
+  });
+  window.postMessage({ type: 'GW_ARCHIVE_PROBE' }, POST_ORIGIN);
   async function tryArchive() {
     syncMode();
-    if (archiving || archiveChecking) return;
+    if (!archiveBridgeReady || archiving || running || archiveChecking) return;
     archiveChecking = true;
     try {
       const { pendingArchive: job } = await chrome.storage.local.get('pendingArchive');
@@ -1214,9 +1248,11 @@
       if (Date.now() - job.ts > MAX_AGE) { archiveReadySince = 0; await chrome.storage.local.remove('pendingArchive'); return; }
       if (!hasArchiveMenu()) { archiveReadySince = 0; return; }
       if (!archiveJobMatchesPage(job)) return;
+      if (job.kind && !['存查歸檔', '發文歸檔'].includes(job.kind)) return;
+      if (job.kind === '發文歸檔' && activeBatchDocNo) return;
       cancelCloseEditor();
       await chrome.storage.local.remove('pendingArchive');
-      triggerArchiveNow(job.docNo);
+      triggerArchiveNow(job.docNo, job.kind || '存查歸檔');
     } catch (e) { /* 擴充功能剛更新 */ } finally { archiveChecking = false; }
   }
   try {
@@ -1231,7 +1267,7 @@
     });
   } catch (e) { /* ignore */ }
   window.addEventListener('message', (ev) => {
-    if (ev.source !== window || !ev.data) return;
+    if (ev.source !== window || ev.origin !== POST_ORIGIN || !ev.data) return;
     if (ev.data.type === 'GW_ARCHIVE_ASK') say(ev.data.msg, false, 0);
     else if (ev.data.type === 'GW_ARCHIVE_SUBMITTING') {
       archiveSubmitting = true;
@@ -1253,19 +1289,21 @@
   });
   // 花蓮版已移除 debugger 權限：不再轉發 GW_TRUSTED_CLICK，最終「確定」一律由人工點擊。
   window.addEventListener('message', (ev) => {
-    if (ev.source !== window || !ev.data || ev.data.type !== 'GW_ARCHIVE_DONE') return;
+    if (!archiving || ev.source !== window || ev.origin !== POST_ORIGIN || !ev.data || ev.data.type !== 'GW_ARCHIVE_DONE') return;
     archiving = false;
     archiveSubmitting = false;
     lastArchiveDoneTs = Date.now();
     archiveBtn.disabled = false;
-    archiveText.textContent = '一鍵歸檔';
+    archiveText.textContent = documentRoute() || '一鍵歸檔';
     const msg = ev.data.ok
-      ? '✓ 已送出存查歸檔（檔管人員）。公文系統清單重新整理後，這份會從決行公文消失。'
+      ? (ev.data.kind === '發文歸檔'
+        ? '✓ 已完成發文歸檔的送出操作，請在公文系統查核發文結果。'
+        : '✓ 已送出存查歸檔（檔管人員）。公文系統清單重新整理後，這份會從決行公文消失。')
       : `✗ 歸檔沒有完成：${ev.data.msg}`;
     say(msg, !ev.data.ok, ev.data.ok ? 12000 : 0, ev.data.ok ? null : [...diagActions({ place: 'archive', msg: ev.data.msg }), WISH_ACTION]);
     try { chrome.runtime.sendMessage({ type: 'GW_ARCHIVE_CLEAR_SUBMITTED' }); } catch (e) { /* ignore */ }
-    try { chrome.storage.local.set({ lastArchive: { docNo: jobDocNo || pageDocNo() || activeBatchDocNo, ok: !!ev.data.ok, msg, ts: lastArchiveDoneTs } }); } catch (e) { /* ignore */ }
-    if (ev.data.ok) { bumpStat('archive'); closeEditorSoon('archive'); }
+    try { chrome.storage.local.set({ lastArchive: { kind: ev.data.kind || '', docNo: jobDocNo || pageDocNo() || activeBatchDocNo, ok: !!ev.data.ok, msg, ts: lastArchiveDoneTs } }); } catch (e) { /* ignore */ }
+    if (ev.data.ok) { bumpStat('archive'); if (ev.data.kind !== '發文歸檔') closeEditorSoon('archive'); }
   });
   setInterval(tryArchive, 1000);
 
