@@ -210,6 +210,21 @@ function createEditorEnv(innerHtml) {
     await envYear.win.__gwSetContent('115.12.31 前完成填報。\n陳閱後存查。');
     assert.ok(envYear.doc.getElementById('擬辦').innerHTML.includes('115.12.31 前完成填報。'), '情境7d-3：多行民國年「115.」不可被誤吃成項次編號');
     envYear.win.close();
+
+    // 情境 7e：阿凱老師 Issue #6 回報反例（12.31 前 / 1.5 小時不吃數字；「擬：公告周知\n…」抽出「擬：」再編號）
+    const envDec = createEditorEnv('<p id="主旨">主旨：測試</p><p id="擬辦">擬辦：</p>');
+    await envDec.win.__gwSetContent('12.31 前完成填報。\n1.5 小時研習後陳閱。');
+    const decHtml = envDec.doc.getElementById('擬辦').innerHTML;
+    assert.ok(decHtml.includes('12.31 前完成填報。') && decHtml.includes('1.5 小時研習後陳閱。'), '情境7e-1：「12.31 前」「1.5 小時」不可被吃掉數字變成「31 前」「5 小時」');
+    envDec.win.close();
+
+    const envInlineNi = createEditorEnv('<p id="主旨">主旨：測試</p><p id="擬辦">擬辦：</p>');
+    await envInlineNi.win.__gwSetContent('擬：公告周知\n陳閱後存查。');
+    const inlineNiHtml = envInlineNi.doc.getElementById('擬辦').innerHTML;
+    assert.ok(inlineNiHtml.startsWith('擬：<ol class="rootlist"'), '情境7e-2：「擬：公告周知」換行應先把「擬：」留在外面');
+    const inlineLis = [...envInlineNi.doc.querySelectorAll('#擬辦 li.item-1')];
+    assert.deepStrictEqual(inlineLis.map((n) => n.textContent), ['公告周知', '陳閱後存查。'], '情境7e-2：第一項不可包含「擬：」');
+    envInlineNi.win.close();
   }
 
   // 情境 8：校長「線上簽核決行」浮動視窗（fillDecisionOpinion）— 空白填入、已有意見先問、框紅確定不自動點、零讀取 PIN

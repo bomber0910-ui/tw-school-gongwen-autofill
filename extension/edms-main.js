@@ -718,8 +718,10 @@
     const head = [];
     const items = [];
     for (const line of lines) {
-      // 僅認 1–2 位數項次（1.～99.），避免多行文字的民國年「115.12.31」被誤吃成項次
-      const m = line.match(/^\s*\d{1,2}\s*[.．、]\s*(.*)$/) || line.match(CN_ITEM_RE);
+      // 僅認 1–2 位數項次（1.～99.），且點號緊接數字（如「12.31 前」「1.5 小時」「115.12.31」）視為小數／日期不當項次
+      const nm = line.match(/^\s*(\d{1,2})([.．、])(\s*)(.*)$/);
+      const isDecimalOrDate = nm && nm[2] !== '、' && nm[3] === '' && /^\d/.test(nm[4]);
+      const m = (nm && !isDecimalOrDate) ? [nm[0], nm[4]] : line.match(CN_ITEM_RE);
       if (m) items.push(esc(m[1]));
       else if (items.length) items[items.length - 1] += '<br>' + esc(line); // 項次後面的續行
       else head.push(esc(line));
@@ -730,7 +732,12 @@
       if (nonEmptyHead.length >= 2) {
         const leading = [];
         const rest = nonEmptyHead.slice();
-        if (/^\s*(?:擬辦|擬)[：:]\s*$/.test(rest[0])) leading.push(rest.shift());
+        const lm = rest[0].match(/^\s*((?:擬\s*辦|擬)\s*[：:])\s*(.*)$/);
+        if (lm) {
+          leading.push(lm[1]);
+          if (lm[2].trim()) rest[0] = lm[2].trim();
+          else rest.shift();
+        }
         if (rest.length >= 2) {
           const lis = rest.map((t, i) => `<li class="item-1" data-bullet="${CN_ORD[i] || String(i + 1)}、" data-ordinal="${i + 1}">${t.trim()}</li>`).join('');
           return leading.join('<br>') + `<ol class="rootlist" contenteditable="true" item-level="1" unselectable="off">${lis}</ol>`;
