@@ -718,10 +718,13 @@
     const head = [];
     const items = [];
     for (const line of lines) {
-      // 僅認 1–2 位數項次（1.～99.），且點號緊接數字（如「12.31 前」「1.5 小時」「115.12.31」）視為小數／日期不當項次
+      // 僅認 1–2 位數項次（1.～99.）；點號緊接數字時，若號碼接得上（1、2、3）且後面像日期，仍視為項次；否則視為小數／日期（如「12.31 前」「1.5 小時」「115.12.31」）
       const nm = line.match(/^\s*(\d{1,2})([.．、])(\s*)(.*)$/);
       const isDecimalOrDate = nm && nm[2] !== '、' && nm[3] === '' && /^\d/.test(nm[4]);
-      const m = (nm && !isDecimalOrDate) ? [nm[0], nm[4]] : line.match(CN_ITEM_RE);
+      const isItemWithDate = isDecimalOrDate
+        && Number(nm[1]) === items.length + 1
+        && /^(?:\d{1,3}(?:年\d{1,2}月|月\d{1,2}日|[\/／]\d{1,2})|\d{2,3}\.\d{1,2}\.\d{1,2})/.test(nm[4]);
+      const m = (nm && (!isDecimalOrDate || isItemWithDate)) ? [nm[0], nm[4]] : line.match(CN_ITEM_RE);
       if (m) items.push(esc(m[1]));
       else if (items.length) items[items.length - 1] += '<br>' + esc(line); // 項次後面的續行
       else head.push(esc(line));
