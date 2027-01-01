@@ -709,6 +709,18 @@
    */
   const CN_ORD = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五'];
   const CN_ITEM_RE = /^\s*(?:十五|十四|十三|十二|十一|[一二三四五六七八九十])\s*[、.．]\s*(.*)$/;
+  // 直接對齊桃園上游 b99a121：這一行是項次就回傳「1.」後面的文字，不是就回傳 null；done 是前面已經有幾項
+  function itemText(lines, i, done) {
+    const m = lines[i].match(/^\s*(\d+)\s*[.．、](\s*)(.*)$/);
+    if (!m) return null;
+    const [, num, gap, rest] = m;
+    if (gap || !/^\d/.test(rest)) return rest; // 點後面不是緊接數字，一定是項次
+    if (Number(num) !== done + 1) return null; // 緊接數字時，號碼要接得上才算（115.12.31、12.31）
+    if (/^\d{1,2}\s*(?:以前|之前|前|止|起|[（(]|$)/.test(rest)) return null; // 1.5 前、1.5（一）
+    if (/^(?:\d{2,3}\s*學?年(?!級|班)|\d{1,2}\s*月|\d{3}[.．]\d)/.test(rest)) return rest; // 1.115年1月5日、1.115學年度、1.1月底、1.3月5日、1.115.12.31
+    // 剩下的（1.5 小時／1.5位老師）看不出來：前後還有別的項次才算
+    return done || lines.slice(i + 1).some((l) => /^\s*2\s*[.．、]/.test(l)) ? rest : null;
+  }
   function contentHtml(text) {
     const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const lines = String(text || '').split(/\r?\n/);
@@ -717,20 +729,17 @@
     while (lines.length && lines[0].trim() === '') lines.shift();
     const head = [];
     const items = [];
-    for (const line of lines) {
-      // 僅認 1–2 位數項次（1.～99.）；點號緊接數字時，若號碼接得上（1、2、3）且後面像日期，仍視為項次；否則視為小數／日期（如「12.31 前」「1.5 小時」「115.12.31」）
-      const nm = line.match(/^\s*(\d{1,2})([.．、])(\s*)(.*)$/);
-      const isDecimalOrDate = nm && nm[2] !== '、' && nm[3] === '' && /^\d/.test(nm[4]);
-      const isItemWithDate = isDecimalOrDate
-        && Number(nm[1]) === items.length + 1
-        && /^(?:\d{1,3}(?:年\d{1,2}月|月\d{1,2}日|[\/／]\d{1,2})|\d{2,3}\.\d{1,2}\.\d{1,2})/.test(nm[4]);
-      const m = (nm && (!isDecimalOrDate || isItemWithDate)) ? [nm[0], nm[4]] : line.match(CN_ITEM_RE);
-      if (m) items.push(esc(m[1]));
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const item = itemText(lines, i, items.length);
+      const cn = item === null ? line.match(CN_ITEM_RE) : null;
+      if (item !== null) items.push(esc(item));
+      else if (cn) items.push(esc(cn[1]));
       else if (items.length) items[items.length - 1] += '<br>' + esc(line); // 項次後面的續行
       else head.push(esc(line));
     }
     if (!items.length) {
-      // 未加編號但有 2 行以上非空內容 → 自動轉成公文系統原生「一、二、」項次結構
+      // 未加編號但有 2 行以上非空內容 → 自動轉成公文系統原生「一、二、」項次結構（花蓮版需求）
       const nonEmptyHead = head.filter((l) => l.trim() !== '');
       if (nonEmptyHead.length >= 2) {
         const leading = [];
@@ -752,6 +761,7 @@
     const lis = items.map((t, i) => `<li class="item-1" data-bullet="${CN_ORD[i] || String(i + 1)}、" data-ordinal="${i + 1}">${t}</li>`).join('');
     return head.join('<br>') + `<ol class="rootlist" contenteditable="true" item-level="1" unselectable="off">${lis}</ol>`;
   }
+  window.__gwContentHtml = contentHtml; // 給測試用
 
   // 便簽上已經寫了什麼：空白便簽只有一個 &nbsp;；按 Enter 會多出沒有 id 的同名段落，要一起看（2026-11 實機）
   const squash = (s) => String(s || '').replace(/[\s\u00a0\u200b-\u200d\ufeff]+/g, '');

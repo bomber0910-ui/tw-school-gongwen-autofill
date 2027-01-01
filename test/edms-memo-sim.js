@@ -240,6 +240,27 @@ function createEditorEnv(innerHtml) {
     assert.deepStrictEqual(id2Lis.map((n) => n.getAttribute('data-bullet')), ['一、', '二、', '三、'], '情境7f-2：第 2 項直接接日期不可併入第 1 項');
     assert.deepStrictEqual(id2Lis.map((n) => n.textContent), ['公告周知', '115年1月5日前回報', '存查'], '情境7f-2：三項內容皆須完整保留');
     envItemDate2.win.close();
+
+    // 情境 7g：阿凱老師 Issue #6 回報（「1、2年級參加」不吃「1、」；「1.115學年度計畫」「1.1月底前填報」正常編項次）
+    const envGrade = createEditorEnv('<p id="主旨">主旨：測試</p><p id="擬辦">擬辦：</p>');
+    await envGrade.win.__gwSetContent('1、2年級參加\n3、4年級參加');
+    const gradeLis = [...envGrade.doc.querySelectorAll('#擬辦 li.item-1')];
+    assert.deepStrictEqual(gradeLis.map((n) => n.textContent), ['1、2年級參加', '3、4年級參加'], '情境7g-1：「1、2年級」「3、4年級」不可少掉頓號前數字');
+    envGrade.win.close();
+
+    const envAcad = createEditorEnv('<p id="主旨">主旨：測試</p><p id="擬辦">擬辦：</p>');
+    await envAcad.win.__gwSetContent('1.115學年度計畫\n2.存查');
+    const acadLis = [...envAcad.doc.querySelectorAll('#擬辦 li.item-1')];
+    assert.deepStrictEqual(acadLis.map((n) => n.getAttribute('data-bullet')), ['一、', '二、'], '情境7g-2：「1.115學年度計畫」換行「2.存查」應編為一、二、');
+    assert.deepStrictEqual(acadLis.map((n) => n.textContent), ['115學年度計畫', '存查'], '情境7g-2：學年度文字須完整保留');
+    envAcad.win.close();
+
+    const envMonthEnd = createEditorEnv('<p id="主旨">主旨：測試</p><p id="擬辦">擬辦：</p>');
+    await envMonthEnd.win.__gwSetContent('1.1月底前填報\n2.存查');
+    const meLis = [...envMonthEnd.doc.querySelectorAll('#擬辦 li.item-1')];
+    assert.deepStrictEqual(meLis.map((n) => n.getAttribute('data-bullet')), ['一、', '二、'], '情境7g-3：「1.1月底前填報」換行「2.存查」應編為一、二、');
+    assert.deepStrictEqual(meLis.map((n) => n.textContent), ['1月底前填報', '存查'], '情境7g-3：月底文字須完整保留');
+    envMonthEnd.win.close();
   }
 
   // 情境 8：校長「線上簽核決行」浮動視窗（fillDecisionOpinion）— 空白填入、已有意見先問、框紅確定不自動點、零讀取 PIN
